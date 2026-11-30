@@ -1,3 +1,26 @@
+$re = '("([^"]+_(MY|GB))"\s*:\s*\{\s*"dependencies"\s*:\s*"[^"]*"\s*,\s*"partition_details"\s*:\s*"[^"]*process_id_val=[^";]*)_ALL"'
+foreach ($f in Get-ChildItem -Path $Folder -Filter *.json) {
+  $text = Get-Content -Path $f.FullName -Raw -Encoding Default
+  $hits = Select-String -InputObject $text -Pattern $re -AllMatches
+  if ($hits) {
+    Write-Host ""
+    Write-Host $f.Name
+    foreach ($m in $hits.Matches) { Write-Host ("  " + $m.Groups[2].Value + "   _ALL -> _" + $m.Groups[3].Value) }
+    if ($Fix) {
+      $new = $text -replace $re, '${1}_${3}"'
+      Set-Content -Path $f.FullName -Value $new -NoNewline -Encoding Default
+    }
+  }
+}
+Write-Host ""
+Write-Host "Done. Fix mode: $Fix"
+
+
+
+
+
+
+-------
 $keyRe = '^\s*"([^"]+)"\s*:\s*\{'
 $pidRe = '(process_id_val=)([^";]+)'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
