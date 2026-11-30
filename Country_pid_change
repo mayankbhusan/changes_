@@ -1,3 +1,37 @@
+$keyRe = '^\s*"([^"]+)"\s*:\s*\{'
+$pidRe = '(process_id_val=)([^";]+)'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$count = 0
+foreach ($f in Get-ChildItem -Path $Folder -Filter *.json | Sort-Object Name) {
+  $text = [System.IO.File]::ReadAllText($f.FullName, $utf8)
+  $lines = [regex]::Split($text, '(?<=\n)')
+  $cur = $null; $report = @(); $changed = $false
+  for ($i = 0; $i -lt $lines.Length; $i++) {
+    $line = $lines[$i]
+    if ($line -match $keyRe) { $cur = $Matches[1]; continue }
+    if ($cur -and $line.Contains('"partition_details"')) {
+      $c = $null
+      foreach ($x in 'MY','GB') { if ($cur.EndsWith("_$x")) { $c = $x } }
+      $m = [regex]::Match($line, $pidRe)
+      if ($c -and $m.Success) {
+        $p = $m.Groups[2].Value
+        if ($p.EndsWith('_ALL')) {
+          $new = $p.Substring(0, $p.Length - 4) + "_$c"
+          $report += "  line $($i+1) [FIX ] ${cur}: $p -> $new"
+          if ($Fix) { $lines[$i] = $line.Replace($m.Value, $m.Groups[1].Value + $new); $changed = $true }
+        } elseif (-not $p.EndsWith("_$c")) {
+          $report += "  line $($i+1) [WARN] ${cur}: $p -> (suffix differs, check manually)"
+        }
+      }
+    }
+  }
+  if ($changed) { [System.IO.File]::WriteAllText($f.FullName, ($lines -join ''), $utf8) }
+  if ($report.Count) { $count++; Write-Host "`n$($f.Name)"; $report | ForEach-Object { Write-Host $_ } }
+}
+Write-Host "`n$count file(s) $(if ($Fix) {'fixed'} else {'need changes'})."
+
+
+-------------
 # check_country_pid.py
 import re, sys
 from pathlib import Path
