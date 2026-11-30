@@ -1,0 +1,49 @@
+# check_country_pid.py
+import re, sys
+from pathlib import Path
+
+KEY_RE = re.compile(r'^\s*"([^"]+)"\s*:\s*\{')       # service name line
+PID_RE = re.compile(r'(process_id_val=)([^";]+)')     # process_id_val=XXXX
+COUNTRIES = ("MY", "GB")
+
+def process(path, fix):
+    raw = path.read_bytes().decode("utf-8")
+    lines = raw.splitlines(keepends=True)
+    cur, report, changed = None, [], False
+    for i, line in enumerate(lines):
+        m = KEY_RE.match(line)
+        if m:
+            cur = m.group(1)
+            continue
+        if cur and '"partition_details"' in line:
+            c = next((c for c in COUNTRIES if cur.endswith("_" + c)), None)
+            p = PID_RE.search(line)
+            if c and p:
+                pid = p.group(2)
+                if pid.endswith("_ALL"):
+                    new = pid[:-4] + "_" + c
+                    report.append((i + 1, "FIX ", cur, pid, new))
+                    if fix:
+                        lines[i] = line.replace(p.group(0), p.group(1) + new)
+                        changed = True
+                elif not pid.endswith("_" + c):
+                    report.append((i + 1, "WARN", cur, pid, "(suffix differs from service name - check manually)"))
+    if changed:
+        path.write_bytes("".join(lines).encode("utf-8"))
+    return report
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit("Usage: python check_country_pid.py <folder> [--fix]")
+    folder, fix = Path(sys.argv[1]), "--fix" in sys.argv
+    files = 0
+    for f in sorted(folder.glob("*.json")):
+        rep = process(f, fix)
+        if rep:
+            files += 1
+            print(f"\n{f.name}")
+            for ln, tag, svc, old, new in rep:
+                print(f"  line {ln} [{tag}] {svc}: {old} -> {new}")
+    print(f"\n{files} file(s) {'fixed' if fix else 'need changes'}.")
+
+main()
