@@ -1,0 +1,24 @@
+import csv, sys, collections
+rows = list(csv.DictReader(open('prd1_extra.csv', newline='')))
+add, swap = [], []
+per = collections.defaultdict(lambda: [0, 0])
+for r in rows:
+    p = [x for x in r['tables_only_in_prd1'].split(',') if x]
+    u = [x for x in r['tables_only_in_uat'].split(',') if x]
+    if not p:
+        continue
+    f = r['file'].split('/')[-1]
+    if u:
+        swap.append(r); per[f][1] += 1
+    else:
+        add.append(r); per[f][0] += 1
+for name, lst in (('pure_add.csv', add), ('swap.csv', swap)):
+    with open(name, 'w', newline='') as o:
+        w = csv.DictWriter(o, fieldnames=rows[0].keys()); w.writeheader(); w.writerows(lst)
+print('PRD1 rows total      :', len(add) + len(swap))
+print('PURE ADD (UAT has none of the difference) :', len(add), '-> pure_add.csv')
+print('SWAP (both sides have different tables)   :', len(swap), '-> swap.csv')
+print()
+print('%-55s %8s %6s' % ('file', 'pure_add', 'swap'))
+for f, (a, s) in sorted(per.items()):
+    print('%-55s %8d %6d' % (f, a, s))
