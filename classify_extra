@@ -30,3 +30,54 @@ for f in $(grep "NEW FILE" run.log | awk '{print $3}'); do ls airflow_home_uat/d
 
 diff airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config_20261111.json airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config.json | head
 for f in revn_ pe_bal_ sub_ldgr_dep acct_dep; do grep "$f" pure_add.csv | head -3 | cut -c1-260; done
+
+
+import csv, json, os, re, sys
+
+if len(sys.argv) != 4:
+    sys.exit('usage: apply_pure_add.py <base_dir> <pure_add.csv> <out_dir>')
+base, csv_path, out_dir = sys.argv[1:]
+
+def no_dup(pairs):
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            raise ValueError('duplicate key ' + k)
+        d[k] = v
+    return d
+
+by_file = {}
+for r in csv.DictReader(open(csv_path, newline='')):
+    by_file.setdefault(r['file'], []).append(r)
+
+total = 0
+for rel, rows in sorted(by_file.items()):
+    src = os.path.join(base, rel)
+    if not os.path.exists(src):
+        print('MISSING in base, skipped:', rel); continue
+    text = open(src, encoding='utf-8').read()
+    try:
+        data = json.loads(text, object_pairs_hook=no_dup)
+    except ValueError as e:
+        print('SKIPPED (bad file)', rel, e); continue
+    m = re.search(r'\n([ \t]+)"', text)
+    indent = m.group(1) if m else 4
+    n = 0
+    for r in rows:
+        prod, svc = [x.strip() for x in r['service'].split(' > ', 1)]
+        node = data.get(prod, {}).get(svc)
+        if not isinstance(node, dict) or 'dependencies' not in node:
+            print('  NOT FOUND, skipped:', rel, r['service']); continue
+        have = [t for t in node['dependencies'].split(',') if t]
+        new = [t for t in r['tables_only_in_prd1'].split(',') if t and t not in have]
+        if new:
+            node['dependencies'] = ','.join(have + new)
+            n += len(new)
+    if n:
+        out = os.path.join(out_dir, rel)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, 'w', encoding='utf-8') as h:
+            json.dump(data, h, indent=indent, ensure_ascii=False); h.write('\n')
+        print(rel, '+%d tables in %d services' % (n, len(rows)))
+        total += n
+print('TOTAL TABLES ADDED:', total)
