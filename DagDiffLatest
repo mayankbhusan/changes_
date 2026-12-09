@@ -8,10 +8,23 @@ def no_dup(pairs):
         d[k] = v
     return d
 
-def load(path):
+SKIP = re.compile(r'(^|[_ .\-])(backup|bkp|copy|test|old|tmp)([_ .\-]|$)|\d{8}|_rel$')
+
+def skip(rel):
+    return any(SKIP.search(p.lower()) for p in rel.split(os.sep))
+
+def last_wins(pairs):
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            print('    WARNING duplicate key in PRD1 (last one used):', k)
+        d[k] = v
+    return d
+
+def load(path, dup_ok=False):
     with open(path, encoding='utf-8') as h:
         t = h.read()
-    return t, json.loads(t, object_pairs_hook=no_dup)
+    return t, json.loads(t, object_pairs_hook=last_wins if dup_ok else no_dup)
 
 if len(sys.argv) != 4:
     sys.exit('usage: add_prd1_only.py <uat_dir> <prd1_dir> <out_dir>')
@@ -27,10 +40,13 @@ for root, dirs, files in os.walk(prd_dir):
         if not f.lower().endswith('.json'):
             continue
         rel = os.path.relpath(os.path.join(root, f), prd_dir)
+        if skip(rel):
+            print('IGNORED (backup/test/dated):', rel)
+            continue
         up = os.path.join(uat_dir, rel)
         out = os.path.join(out_dir, rel)
         try:
-            _, p = load(os.path.join(root, f))
+            print(rel); _, p = load(os.path.join(root, f), dup_ok=True)
         except ValueError as e:
             print('SKIPPED (bad PRD1 file)', rel, e)
             continue
