@@ -1,0 +1,52 @@
+import csv, json, sys
+from collections import Counter
+
+def val(x):
+    try:
+        v = json.loads(x)
+    except ValueError:
+        v = x
+    return v if isinstance(v, str) else json.dumps(v, sort_keys=True)
+
+def tables(s):
+    return [t.strip() for t in s.split(',') if t.strip()]
+
+if len(sys.argv) != 2:
+    sys.exit('usage: changed_summary.py check.csv')
+status = Counter()
+extra, part, other = [], [], []
+uat_only_extra = 0
+with open(sys.argv[1], encoding='utf-8', newline='') as h:
+    for r in csv.DictReader(h):
+        status[r['status']] += 1
+        if r['status'] != 'CHANGED':
+            continue
+        parts = r['path'].split(' > ')
+        field = parts[-1]
+        svc = ' > '.join(parts[:-1])
+        u, p = val(r['uat_value']), val(r['prd1_value'])
+        if field == 'dependencies':
+            us, ps = set(tables(u)), set(tables(p))
+            if ps - us:
+                extra.append([r['file'], svc, ','.join(sorted(ps - us)), ','.join(sorted(us - ps))])
+            else:
+                uat_only_extra += 1
+        elif field == 'partition_details':
+            part.append([r['file'], svc, u, p])
+        else:
+            other.append([r['file'], r['path'], u, p])
+
+def dump(name, head, rows):
+    with open(name, 'w', encoding='utf-8', newline='') as h:
+        w = csv.writer(h)
+        w.writerow(head)
+        w.writerows(rows)
+
+dump('prd1_extra.csv', ['file', 'service', 'tables_only_in_prd1', 'tables_only_in_uat'], extra)
+dump('partition_diff.csv', ['file', 'service', 'uat_value', 'prd1_value'], part)
+dump('other_diff.csv', ['file', 'path', 'uat_value', 'prd1_value'], other)
+print('Row counts by status:', dict(status))
+print('dependencies: PRD1 has tables UAT lacks  :', len(extra), '(prd1_extra.csv)')
+print('dependencies: only UAT has extra tables  :', uat_only_extra, '(expected, UAT is ahead)')
+print('partition_details differ                 :', len(part), '(partition_diff.csv)')
+print('other fields differ                      :', len(other), '(other_diff.csv)')
