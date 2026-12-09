@@ -1,3 +1,50 @@
+import csv, re, collections
+
+EB = re.compile(r'^EBBS_(?:DF_)?([A-Z]{2})_EBBS_(?:\1_)?(.+)$')
+
+def canon(t):
+    m = EB.match(t)
+    if m:
+        return ('EBBS', m.group(1), m.group(2))
+    t = t.replace('_S4_PSFN3', '_PSGL_PSFN3')
+    if t == 'COMPANY_CODE':
+        t = 'MDG_ALL_SLT_COMPANY_CODE'
+    return t
+
+rows = list(csv.DictReader(open('swap.csv', newline='')))
+real_rows, clean = [], 0
+names = collections.Counter()
+per_file = collections.Counter()
+for r in rows:
+    p = [x for x in r['tables_only_in_prd1'].split(',') if x]
+    u = [x for x in r['tables_only_in_uat'].split(',') if x]
+    uc = set(canon(x) for x in u)
+    real = [t for t in p if canon(t) not in uc]
+    if real:
+        real_rows.append({'file': r['file'], 'service': r['service'],
+                          'tables_only_in_prd1': ','.join(real),
+                          'tables_only_in_uat': r['tables_only_in_uat']})
+        per_file[r['file'].split('/')[-1]] += 1
+        for t in real:
+            names[re.sub(r'(?<=_)[A-Z]{2}(?=_)', 'XX', t)] += 1
+    else:
+        clean += 1
+with open('swap_real_extra.csv', 'w', newline='') as o:
+    w = csv.DictWriter(o, fieldnames=['file', 'service', 'tables_only_in_prd1', 'tables_only_in_uat'])
+    w.writeheader(); w.writerows(real_rows)
+print('swap rows fully explained by renames          :', clean)
+print('swap rows with a REAL PRD1-only table         :', len(real_rows), '-> swap_real_extra.csv')
+print('real PRD1-only tables in total                :', sum(names.values()))
+print()
+print('Most common real PRD1-only tables (country code shown as XX):')
+for n, c in names.most_common(15):
+    print('%4d  %s' % (c, n))
+print()
+print('Rows per file:')
+for f, c in per_file.most_common():
+    print('%4d  %s' % (c, f))
+
+
 rm -rf final; cp -r merged final; cp -r out_pure/. final/
 python3 dag_diff.py final airflow_home_prd1 > check2.csv
 python3 changed_summary.py check2.csv
