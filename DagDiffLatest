@@ -1,0 +1,67 @@
+import json, os, re, shutil, sys
+
+def no_dup(pairs):
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            raise ValueError('duplicate key ' + k)
+        d[k] = v
+    return d
+
+def load(path):
+    with open(path, encoding='utf-8') as h:
+        t = h.read()
+    return t, json.loads(t, object_pairs_hook=no_dup)
+
+if len(sys.argv) != 4:
+    sys.exit('usage: add_prd1_only.py <uat_dir> <prd1_dir> <out_dir>')
+uat_dir, prd_dir, out_dir = sys.argv[1:]
+for d in (uat_dir, prd_dir):
+    if not os.path.isdir(d):
+        sys.exit('Folder not found: ' + d)
+
+total = 0
+for root, dirs, files in os.walk(prd_dir):
+    dirs[:] = [x for x in dirs if 'backup' not in x.lower()]
+    for f in sorted(files):
+        if not f.lower().endswith('.json'):
+            continue
+        rel = os.path.relpath(os.path.join(root, f), prd_dir)
+        up = os.path.join(uat_dir, rel)
+        out = os.path.join(out_dir, rel)
+        try:
+            _, p = load(os.path.join(root, f))
+        except ValueError as e:
+            print('SKIPPED (bad PRD1 file)', rel, e)
+            continue
+        if not os.path.exists(up):
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            shutil.copy(os.path.join(root, f), out)
+            print('NEW FILE', rel)
+            continue
+        try:
+            ut, u = load(up)
+        except ValueError as e:
+            print('SKIPPED (bad UAT file)', rel, e)
+            continue
+        added = []
+        for prod, services in p.items():
+            if prod not in u:
+                u[prod] = services
+                added += [prod + ' > ' + s for s in services]
+            elif isinstance(services, dict) and isinstance(u[prod], dict):
+                for s in services:
+                    if s not in u[prod]:
+                        u[prod][s] = services[s]
+                        added.append(prod + ' > ' + s)
+        if added:
+            m = re.search(r'\n([ \t]+)"', ut)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, 'w', encoding='utf-8') as h:
+                json.dump(u, h, indent=m.group(1) if m else 4, ensure_ascii=False)
+                h.write('\n')
+            print(rel, '+%d' % len(added))
+            for a in added:
+                print('    ', a)
+            total += len(added)
+print('TOTAL SERVICES ADDED:', total)
