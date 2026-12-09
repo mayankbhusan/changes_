@@ -2,7 +2,7 @@ rm -rf final; cp -r merged final; cp -r out_pure/. final/
 python3 dag_diff.py final airflow_home_prd1 > check2.csv
 python3 changed_summary.py check2.csv
 python3 classify_extra.py | head -5
-
+for f in src_ldgr_dep ldgr_bal_dep; do grep "$f" swap.csv | head -3 | cut -c1-330; done
 
 import csv, sys, collections
 rows = list(csv.DictReader(open('prd1_extra.csv', newline='')))
