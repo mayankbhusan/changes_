@@ -4,6 +4,8 @@ python3 changed_summary.py check2.csv
 python3 classify_extra.py | head -5
 for f in src_ldgr_dep ldgr_bal_dep; do grep "$f" swap.csv | head -3 | cut -c1-330; done
 
+cut -d, -f1 swap_prd1_more.csv | sort | uniq -c | sort -rn
+
 import csv, sys, collections
 rows = list(csv.DictReader(open('prd1_extra.csv', newline='')))
 add, swap = [], []
