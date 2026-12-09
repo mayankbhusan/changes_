@@ -3,11 +3,23 @@ for p in T_IFRS9_CLASS RLS_ HOGAN_ SCI_ALL; do echo "== $p"; grep "$p" swap_real
 import csv, re, collections
 
 EB = re.compile(r'^EBBS_(?:DF_)?([A-Z]{2})_EBBS_(?:\1_)?(.+)$')
+RL = re.compile(r'^RLS_(?:DF_)?([A-Z]{2})_RLS_(?:\1_)?(.+)$')
+HG = re.compile(r'^HOGAN_[A-Z]{2}_HOG_[A-Z]{2}_(.+)$')
 
 def canon(t):
     m = EB.match(t)
     if m:
         return ('EBBS', m.group(1), m.group(2))
+    m = RL.match(t)
+    if m:
+        return ('RLS', m.group(1), m.group(2))
+    m = HG.match(t)
+    if m:
+        return ('HOGAN', m.group(1))
+    if t == 'HOG_PROD_CODE':
+        return ('HOGAN', 'PROD_CODE')
+    if 'CLASS_ASL_CATEG' in t:
+        return 'CLASS_ASL_CATEG'
     t = t.replace('_S4_PSFN3', '_PSGL_PSFN3')
     if t == 'COMPANY_CODE':
         t = 'MDG_ALL_SLT_COMPANY_CODE'
