@@ -22,3 +22,7 @@ print()
 print('%-55s %8s %6s' % ('file', 'pure_add', 'swap'))
 for f, (a, s) in sorted(per.items()):
     print('%-55s %8d %6d' % (f, a, s))
+
+
+
+for f in $(grep "NEW FILE" run.log | awk '{print $3}'); do ls airflow_home_uat/dag_config_monthly/product/$(basename $f) 2>/dev/null; done
