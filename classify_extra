@@ -32,6 +32,8 @@ diff airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_con
 for f in revn_ pe_bal_ sub_ldgr_dep acct_dep; do grep "$f" pure_add.csv | head -3 | cut -c1-260; done
 
 
+cd out_pure; for f in $(find . -name '*.json'); do echo "$(diff ../merged/$f $f | grep -c '^<') $f"; done | sort -rn | head -12; cd ..
+
 import csv, json, os, re, sys
 
 if len(sys.argv) != 4:
