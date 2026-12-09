@@ -26,3 +26,6 @@ for f, (a, s) in sorted(per.items()):
 
 
 for f in $(grep "NEW FILE" run.log | awk '{print $3}'); do ls airflow_home_uat/dag_config_monthly/product/$(basename $f) 2>/dev/null; done
+
+
+diff airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config_20261111.json airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config.json | head
