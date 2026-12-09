@@ -1,3 +1,5 @@
+for p in T_IFRS9_CLASS RLS_ HOGAN_ SCI_ALL; do echo "== $p"; grep "$p" swap_real_extra.csv | head -2 | cut -c1-400; done
+
 import csv, re, collections
 
 EB = re.compile(r'^EBBS_(?:DF_)?([A-Z]{2})_EBBS_(?:\1_)?(.+)$')
