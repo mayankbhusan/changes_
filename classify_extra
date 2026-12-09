@@ -102,3 +102,20 @@ for rel, rows in sorted(by_file.items()):
         print(rel, '+%d tables in %d services  %s' % (n, svcs, flag))
         total += n
 print('TOTAL TABLES ADDED:', total)
+
+
+import csv
+eq = more = less = 0
+out = []
+for r in csv.DictReader(open('swap.csv', newline='')):
+    p = [x for x in r['tables_only_in_prd1'].split(',') if x]
+    u = [x for x in r['tables_only_in_uat'].split(',') if x]
+    if len(p) == len(u): eq += 1
+    elif len(p) > len(u): more += 1; out.append(r)
+    else: less += 1
+with open('swap_prd1_more.csv', 'w', newline='') as o:
+    w = csv.DictWriter(o, fieldnames=['file', 'service', 'tables_only_in_prd1', 'tables_only_in_uat'])
+    w.writeheader(); w.writerows(out)
+print('swap rows where PRD1 and UAT have the same number of different tables (clean renames):', eq)
+print('swap rows where UAT has more tables (UAT ahead)                                      :', less)
+print('swap rows where PRD1 has MORE different tables (may hide an addition)               :', more, '-> swap_prd1_more.csv')
