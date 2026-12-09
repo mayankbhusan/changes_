@@ -29,3 +29,4 @@ for f in $(grep "NEW FILE" run.log | awk '{print $3}'); do ls airflow_home_uat/d
 
 
 diff airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config_20261111.json airflow_home_prd1/dag_config_monthly/product/extrnl_fin_stmt_dependency_config.json | head
+for f in revn_ pe_bal_ sub_ldgr_dep acct_dep; do grep "$f" pure_add.csv | head -3 | cut -c1-260; done
