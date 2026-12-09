@@ -1,3 +1,19 @@
+md5sum add_prd1_only.py
+rm -rf out_dag_config merged
+python3 add_prd1_only.py airflow_home_uat airflow_home_prd1 out_dag_config > run.log 2>&1
+tail -3 run.log
+grep -c IGNORED run.log
+grep WARNING run.log
+grep "NEW FILE" run.log
+
+cp -r airflow_home_uat merged
+cp -r out_dag_config/. merged/
+python3 dag_diff.py merged airflow_home_prd1 > check.csv
+grep PRD1_ONLY check.csv | grep -v -i -E "backup|copy|test|[0-9]{8}|_rel" | cut -c1-120
+
+
+
+
 import json, os, re, shutil, sys
 
 def no_dup(pairs):
