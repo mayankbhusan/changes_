@@ -1,0 +1,25 @@
+import csv
+
+def parse(v):
+    d = {}
+    for part in v.split(';'):
+        if '=' in part:
+            k, x = part.split('=', 1)
+            d[k.strip()] = x.strip()
+    return d
+
+rows = []
+for r in csv.DictReader(open('partition_diff.csv', newline='')):
+    u, p = parse(r['uat_value']), parse(r['prd1_value'])
+    for k in sorted(set(u) | set(p)):
+        if u.get(k) != p.get(k):
+            rows.append({'file': r['file'].split('/')[0] + '/' + r['file'].split('/')[-1],
+                         'service': r['service'].split(' > ')[-1],
+                         'field': k, 'UAT': u.get(k, '(missing)'), 'PRD1': p.get(k, '(missing)')})
+with open('partition_clean.csv', 'w', newline='') as o:
+    w = csv.DictWriter(o, fieldnames=['file', 'service', 'field', 'UAT', 'PRD1'])
+    w.writeheader(); w.writerows(rows)
+print('services in partition_diff.csv:', sum(1 for _ in open('partition_diff.csv')) - 1)
+print('differing fields written      :', len(rows), '-> partition_clean.csv')
+for f in ('country_val', 'tp_sys_val', 'process_id_val', 'ods_val'):
+    print('  %-15s %d' % (f, sum(1 for x in rows if x['field'] == f)))
