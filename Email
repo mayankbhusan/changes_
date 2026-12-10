@@ -1,0 +1,26 @@
+Hi Zilesh,
+
+Guna asked me to do a DAG config review between UAT and PRD1 and to bring into UAT whatever was changed directly in PRD1. I would like to close the patching with you, so I need your help on a few points before I touch anything. I have not changed any file in UAT or Git yet.
+
+What I did: I compared every *_dependency_config.json under airflow_home in dag_config, dag_config_USLRR, dag_config_kedw and dag_config_monthly. In most places UAT is ahead of PRD1 (newer table names, newer services), so I am leaving those alone. The differences where PRD1 has something UAT does not are in the attached files:
+
+- pure_add.csv: 167 services where PRD1 has tables that UAT does not.
+- swap_real_extra.csv: 218 services where PRD1 has extra tables after I ignore the known renames. A lot of it looks like one EGLEX change (SEG, MSTINFO, CONST, MASTREL, REL and the SCI_ALL tables across 8 countries). A few PRD1 entries look wrong to me, for example DTP_MY_* tables in the LN service and MASTCRG_EGLEX_NP in the IQ service.
+- prd1_only_services.txt: 128 services that exist in PRD1 but not in UAT. The biggest is acct_lmt_rltd with 26.
+- partition_diff.csv: 23 services where country_val or tp_sys_val is different between UAT and PRD1.
+
+Could you please confirm the following?
+
+1. There are 25 files that exist in PRD1 daily/KEDW but not in UAT (ecl_*, cr_risk_expsr, extrnl_fin_stmt, fin_*, income_stmt, liab_dtl, and the KEDW acct_rltd, cltrl_cost, prd, scrcd etc.). 24 of them are already in UAT monthly, so I think they were removed from daily on purpose (story 14487026). Is that right? trd_cltrl_agmt_rl is not in UAT monthly, so please check that one.
+2. Which services in pure_add.csv and swap_real_extra.csv should I add to UAT? Please mark the ones that were really changed in PRD1 and the ones I should skip.
+3. Are the 128 services in prd1_only_services.txt supposed to be in UAT as well?
+4. For the 23 services in partition_diff.csv, which side is correct, UAT or PRD1? I see differences like country_val XX vs CTRY_CD vs ALL, and tp_sys_val S4 vs PSGL, CCMS vs RAH, SFMP and GPTM vs FPSL, SPLICE vs CC.
+5. In UAT, PRTY_RTNG-EBBS-MASTCRG_GB has country_val=MY and ACCT-EBBS-ACCOUNT_GB uses EBBS_MY_EBBS_BRN, while PRD1 has GB. This looks like a mistake in UAT. Should I fix it?
+6. In monthly ecl_prvsn_rtl, ECL_PRVSN_RTL-SPLICE-ECL_PRVSN_RTL has run_on_days 26 in UAT and 01 in PRD1. Which one is correct?
+
+I am also treating these as intended UAT changes and leaving them: EBBS_DF_xx to EBBS_xx_EBBS_xx table names, S4 to PSGL tables, COMPANY_CODE to MDG_ALL_SLT_COMPANY_CODE, RLS_DF_xx to RLS_xx_RLS_xx, the HOG_xx naming and the IFRS9 class table change. Please tell me if any of these is wrong.
+
+Once I have your answers I will raise the PR for UAT with only the agreed changes.
+
+Thanks,
+Mayank
