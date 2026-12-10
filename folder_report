@@ -1,0 +1,51 @@
+import csv, os, re, collections
+NAMES = {'dag_config': 'daily', 'dag_config_monthly': 'monthly',
+         'dag_config_USLRR': 'USLRR', 'dag_config_kedw': 'KEDW'}
+ORDER = ['daily', 'monthly', 'USLRR', 'KEDW']
+INPUTS = [('pure_add.csv', 'A  Safe additions (PRD1 has extra tables, UAT has none different)'),
+          ('swap_real_extra.csv', 'B  Real PRD1-only tables (renames already removed)'),
+          ('partition_clean.csv', 'C  Same service, different field value'),
+          ('other_diff.csv', 'D  Other field differs (run_on_days etc.)')]
+
+def folder_of(text):
+    for p in re.split(r'[\\/ ]', text):
+        if p.startswith('dag_config'):
+            return NAMES.get(p, p)
+    return None
+
+counts = collections.defaultdict(lambda: collections.Counter())
+for fn, title in INPUTS:
+    if not os.path.exists(fn):
+        print('MISSING', fn); continue
+    rows = list(csv.reader(open(fn, newline='')))
+    head, body = rows[0], rows[1:]
+    fi = next((i for i, h in enumerate(head) if 'file' in h.lower()), 0)
+    by = collections.defaultdict(list)
+    for r in body:
+        f = folder_of(r[fi]) or 'UNKNOWN'
+        by[f].append(r)
+        counts[fn][f] += 1
+    for f, rs in by.items():
+        os.makedirs('by_folder/' + f, exist_ok=True)
+        with open('by_folder/%s/%s' % (f, fn), 'w', newline='') as o:
+            w = csv.writer(o); w.writerow(head); w.writerows(rs)
+
+# prd1_only_services.txt (lines from run.log): group by the file line above each service
+if os.path.exists('prd1_only_services.txt'):
+    cur, by = 'UNKNOWN', collections.defaultdict(list)
+    for line in open('prd1_only_services.txt'):
+        if 'dag_config' in line:
+            cur = folder_of(line) or cur
+        if ' > ' in line or re.search(r'\+\d+\s*$', line):
+            by[cur].append(line)
+    for f, ls in by.items():
+        os.makedirs('by_folder/' + f, exist_ok=True)
+        open('by_folder/%s/prd1_only_services.txt' % f, 'w').writelines(ls)
+        counts['prd1_only_services.txt'][f] = len(ls)
+
+print('%-24s %8s %8s %6s %6s' % ('input file', *ORDER))
+for fn in ['prd1_only_services.txt'] + [i[0] for i in INPUTS]:
+    c = counts[fn]
+    print('%-24s %8d %8d %6d %6d' % (fn, *(c[x] for x in ORDER)),
+          ('  UNKNOWN=%d' % c['UNKNOWN']) if c['UNKNOWN'] else '')
+print('\nPer-folder files written under by_folder/<daily|monthly|USLRR|KEDW>/')
