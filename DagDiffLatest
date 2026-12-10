@@ -1,3 +1,5 @@
+grep -E ' \+[0-9]+$|^ +[A-Za-z0-9_]+ > ' run.log > prd1_only_services.txt
+
 md5sum add_prd1_only.py
 rm -rf out_dag_config merged
 python3 add_prd1_only.py airflow_home_uat airflow_home_prd1 out_dag_config > run.log 2>&1
