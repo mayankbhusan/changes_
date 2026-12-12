@@ -16,30 +16,40 @@ def w(s):
 
 CLOSE = ('}', '},')
 
-def find_block(lines, product, svc):
-    """text lines of one service inside a product (last match wins)"""
+STR = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+def delta(line):
+    t = STR.sub('""', line)
+    return t.count('{') - t.count('}')
+
+def product_span(lines, product):
+    """(pi, pe, da): product line index, its closing line index, depth after each line from pi"""
     pre = re.compile(r'^\s*"%s"\s*:\s*\{\s*$' % re.escape(product))
-    sre = re.compile(r'^\s*"%s"\s*:\s*\{' % re.escape(svc))
     ps = [i for i, l in enumerate(lines) if pre.match(l)]
     if len(ps) != 1:
         return None, 'product line found %d times' % len(ps)
-    pi = ps[0]; pw = w(lines[pi])
-    pe = next((i for i in range(pi + 1, len(lines))
-               if w(lines[i]) == pw and lines[i].strip() in CLOSE), None)
-    if pe is None:
-        return None, 'product end not found'
-    hits = [i for i in range(pi + 1, pe) if sre.match(lines[i])]
+    pi = ps[0]; d = 0; da = []
+    for i in range(pi, len(lines)):
+        d += delta(lines[i]); da.append(d)
+        if d == 0:
+            return (pi, i, da), None
+    return None, 'product end not found'
+
+def find_block(lines, product, svc):
+    """text lines of one service inside a product (last match wins)"""
+    sp, err = product_span(lines, product)
+    if err:
+        return None, err
+    pi, pe, da = sp
+    sre = re.compile(r'^\s*"%s"\s*:\s*\{' % re.escape(svc))
+    hits = [i for i in range(pi + 1, pe) if sre.match(lines[i]) and da[i - pi - 1] == 1]
     if not hits:
         return None, 'service not found'
-    i = hits[-1]; kw = w(lines[i])
-    if lines[i].count('{') == lines[i].count('}'):
-        j = i
-    else:
-        j = next((k for k in range(i + 1, pe)
-                  if w(lines[k]) == kw and lines[k].strip() in CLOSE), None)
-        if j is None:
-            return None, 'service end not found'
-    return (lines[i:j + 1], kw, pw), None
+    i = hits[-1]
+    j = next((k for k in range(i, pe) if da[k - pi] == 1), None)
+    if j is None:
+        return None, 'service end not found'
+    return (lines[i:j + 1], w(lines[i])), None
 
 def main(base, prd1, out, listing):
     todo = collections.OrderedDict()
@@ -76,33 +86,28 @@ def main(base, prd1, out, listing):
             blk, err = find_block(plines, prod, svc)
             if err:
                 fail = '%s: prd1 %s' % (svc, err); break
-            bl, kw, ppw = blk
-            pi = [i for i, l in enumerate(blines)
-                  if re.match(r'^\s*"%s"\s*:\s*\{\s*$' % re.escape(prod), l)]
-            if len(pi) != 1:
-                fail = '%s: product line in base found %d times' % (prod, len(pi)); break
-            pi = pi[0]; bpw = w(blines[pi])
-            pe = next((i for i in range(pi + 1, len(blines))
-                       if w(blines[i]) == bpw and blines[i].strip() in CLOSE), None)
-            if pe is None or pe == pi + 1:
-                fail = '%s: cannot place (empty or unclosed product)' % prod; break
-            sw = min(w(blines[i]) for i in range(pi + 1, pe) if blines[i].strip())
-            cand = [i for i in range(pi + 1, pe)
-                    if w(blines[i]) == sw and blines[i].rstrip().endswith(('}', '},'))]
-            if not cand:
-                fail = '%s: cannot find last service in base' % prod; break
-            last = cand[-1]
-            pstep = kw - ppw; bstep = sw - bpw
-            if pstep <= 0 or bstep <= 0 or bstep % pstep:
-                fail = '%s: indent step differs between base and prd1' % svc; break
-            mult = bstep // pstep
+            bl, kw = blk
+            sp, err = product_span(blines, prod)
+            if err:
+                fail = '%s: base %s' % (prod, err); break
+            pi, pe, da = sp
+            ends = [i for i in range(pi + 1, pe) if da[i - pi] == 1]
+            if not ends:
+                fail = '%s: product has no services in base' % prod; break
+            last = ends[-1]
+            starts = [i for i in range(pi + 1, pe) if da[i - pi - 1] == 1]
+            kws = collections.Counter(w(blines[i]) for i in starts)
+            sw = kws.most_common(1)[0][0]
+            steps = collections.Counter(w(blines[i + 1]) - w(blines[i]) for i in starts
+                                        if i + 1 < pe and da[i - pi] > 1 and w(blines[i + 1]) > w(blines[i]))
+            bstep = steps.most_common(1)[0][0] if steps else 4
+            if len(bl) < 3 or any(delta(l) != 0 for l in bl[1:-1]):
+                fail = '%s: prd1 block has nested objects or is too short' % svc; break
             if not blines[last].rstrip().endswith(','):
                 blines[last] = blines[last].rstrip() + ','
-            new = []
-            for l in bl:
-                body = l.strip()
-                new.append(' ' * (sw + (w(l) - kw) * mult) + body)
-            new[-1] = new[-1].rstrip(',')
+            new = [' ' * sw + bl[0].strip()]
+            new += [' ' * (sw + bstep) + l.strip() for l in bl[1:-1]]
+            new += [' ' * sw + bl[-1].strip().rstrip(',')]
             blines[last + 1:last + 1] = new
             exp.setdefault(prod, {})[svc] = pj[prod][svc]
             added += 1
