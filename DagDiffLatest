@@ -1,3 +1,7 @@
+find out_services -name '*.json' | wc -l
+diff repo_dags/dag_config/product/prvsn_dependency_config.json out_services/dag_config/product/prvsn_dependency_config.json | head -30
+
+
 ls repo_dags/dag_config | head -5
 ls airflow_home_prd1 | head -5
 test -e repo_dags/dag_config/product/acct_dependency_config.json && echo BASE_OK || echo BASE_MISSING
