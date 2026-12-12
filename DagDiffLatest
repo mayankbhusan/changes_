@@ -3,6 +3,10 @@ ls airflow_home_prd1 | head -5
 test -e repo_dags/dag_config/product/acct_dependency_config.json && echo BASE_OK || echo BASE_MISSING
 test -e airflow_home_prd1/dag_config/product/acct_dependency_config.json && echo PRD1_OK || echo PRD1_MISSING
 
+for f in dag_config dag_config_kedw dag_config_monthly dag_config_USLRR; do if [ -d repo_dags/$f/$f ]; then mv repo_dags/$f repo_dags/${f}_tmp && mv repo_dags/${f}_tmp/$f repo_dags/$f && rmdir repo_dags/${f}_tmp; fi; done
+ls repo_dags/dag_config
+
+python3 add_services.py repo_dags airflow_home_prd1 out_services prd1_only_services.txt
 
 grep -E ' \+[0-9]+$|^ +[A-Za-z0-9_]+ > ' run.log > prd1_only_services.txt
 
