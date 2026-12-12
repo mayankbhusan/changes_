@@ -1,3 +1,9 @@
+ls repo_dags/dag_config | head -5
+ls airflow_home_prd1 | head -5
+test -e repo_dags/dag_config/product/acct_dependency_config.json && echo BASE_OK || echo BASE_MISSING
+test -e airflow_home_prd1/dag_config/product/acct_dependency_config.json && echo PRD1_OK || echo PRD1_MISSING
+
+
 grep -E ' \+[0-9]+$|^ +[A-Za-z0-9_]+ > ' run.log > prd1_only_services.txt
 
 md5sum add_prd1_only.py
