@@ -10,6 +10,12 @@ def jload(t):
 def lead(s):
     return s[:len(s) - len(s.lstrip(' \t'))]
 
+def w(s):
+    """indent width, tab = 4 columns (files mix tabs and spaces)"""
+    return len(lead(s).expandtabs(4))
+
+CLOSE = ('}', '},')
+
 def find_block(lines, product, svc):
     """text lines of one service inside a product (last match wins)"""
     pre = re.compile(r'^\s*"%s"\s*:\s*\{\s*$' % re.escape(product))
@@ -17,23 +23,23 @@ def find_block(lines, product, svc):
     ps = [i for i, l in enumerate(lines) if pre.match(l)]
     if len(ps) != 1:
         return None, 'product line found %d times' % len(ps)
-    pi = ps[0]; pind = lead(lines[pi])
+    pi = ps[0]; pw = w(lines[pi])
     pe = next((i for i in range(pi + 1, len(lines))
-               if lead(lines[i]) == pind and lines[i].strip() in ('}', '},')), None)
+               if w(lines[i]) == pw and lines[i].strip() in CLOSE), None)
     if pe is None:
         return None, 'product end not found'
     hits = [i for i in range(pi + 1, pe) if sre.match(lines[i])]
     if not hits:
         return None, 'service not found'
-    i = hits[-1]; ind = lead(lines[i])
+    i = hits[-1]; kw = w(lines[i])
     if lines[i].count('{') == lines[i].count('}'):
         j = i
     else:
         j = next((k for k in range(i + 1, pe)
-                  if lead(lines[k]) == ind and lines[k].strip() in ('}', '},')), None)
+                  if w(lines[k]) == kw and lines[k].strip() in CLOSE), None)
         if j is None:
             return None, 'service end not found'
-    return (lines[i:j + 1], ind), None
+    return (lines[i:j + 1], kw, pw), None
 
 def main(base, prd1, out, listing):
     todo = collections.OrderedDict()
@@ -48,6 +54,7 @@ def main(base, prd1, out, listing):
                 cur = m.group(1); todo.setdefault(cur, [])
     tot = collections.Counter(); bad = 0; report = []
     for rel, items in todo.items():
+      try:
         folder = rel.split('/')[0]
         bp, pp = os.path.join(base, rel), os.path.join(prd1, rel)
         if not (os.path.exists(bp) and os.path.exists(pp)):
@@ -69,34 +76,32 @@ def main(base, prd1, out, listing):
             blk, err = find_block(plines, prod, svc)
             if err:
                 fail = '%s: prd1 %s' % (svc, err); break
-            bl, pind = blk
-            # where to insert in base
+            bl, kw, ppw = blk
             pi = [i for i, l in enumerate(blines)
                   if re.match(r'^\s*"%s"\s*:\s*\{\s*$' % re.escape(prod), l)]
             if len(pi) != 1:
                 fail = '%s: product line in base found %d times' % (prod, len(pi)); break
-            pi = pi[0]; pind0 = lead(blines[pi])
+            pi = pi[0]; bpw = w(blines[pi])
             pe = next((i for i in range(pi + 1, len(blines))
-                       if lead(blines[i]) == pind0 and blines[i].strip() in ('}', '},')), None)
+                       if w(blines[i]) == bpw and blines[i].strip() in CLOSE), None)
             if pe is None or pe == pi + 1:
                 fail = '%s: cannot place (empty or unclosed product)' % prod; break
-            sind = lead(blines[pi + 1])
-            last = max(i for i in range(pi + 1, pe)
-                       if lead(blines[i]) == sind and blines[i].rstrip().endswith(('}', '},')))
+            sw = min(w(blines[i]) for i in range(pi + 1, pe) if blines[i].strip())
+            cand = [i for i in range(pi + 1, pe)
+                    if w(blines[i]) == sw and blines[i].rstrip().endswith(('}', '},'))]
+            if not cand:
+                fail = '%s: cannot find last service in base' % prod; break
+            last = cand[-1]
+            pstep = kw - ppw; bstep = sw - bpw
+            if pstep <= 0 or bstep <= 0 or bstep % pstep:
+                fail = '%s: indent step differs between base and prd1' % svc; break
+            mult = bstep // pstep
             if not blines[last].rstrip().endswith(','):
                 blines[last] = blines[last].rstrip() + ','
-            pprod = next(l for l in plines if re.match(r'^\s*"%s"\s*:\s*\{\s*$' % re.escape(prod), l))
-            pstep = len(pind) - len(lead(pprod)); bstep = len(sind) - len(pind0)
-            if pstep <= 0 or bstep <= 0 or bstep % pstep:
-                fail = '%s: indent style differs between base and prd1' % svc; break
-            mult = bstep // pstep
             new = []
             for l in bl:
-                l = l.rstrip()
-                rest = l[len(pind):] if l.startswith(pind) else l.lstrip()
-                rl = lead(rest)
-                l = sind + rl * mult + rest[len(rl):]
-                new.append(l)
+                body = l.strip()
+                new.append(' ' * (sw + (w(l) - kw) * mult) + body)
             new[-1] = new[-1].rstrip(',')
             blines[last + 1:last + 1] = new
             exp.setdefault(prod, {})[svc] = pj[prod][svc]
@@ -127,6 +132,8 @@ def main(base, prd1, out, listing):
         with open(op, 'wb') as f:
             f.write(newtxt.encode('utf-8'))
         tot[folder] += added
+      except Exception as e:
+        print('CHECK  %-60s unexpected: %r' % (rel, e)); bad += 1
     with open('added_services_report.csv', 'w') as f:
         f.write('file,product,service,status\n')
         for r in report: f.write(','.join(r) + '\n')
