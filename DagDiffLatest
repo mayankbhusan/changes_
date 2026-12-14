@@ -1,6 +1,8 @@
 find out_services -name '*.json' | wc -l
 diff repo_dags/dag_config/product/prvsn_dependency_config.json out_services/dag_config/product/prvsn_dependency_config.json | head -30
 
+cut -d, -f3 dup_kedw_vs_monthly.csv | tail -n +2 | while read s; do echo -n "$s: "; grep -l "\"$s\"" airflow_home_prd1/dag_config_monthly/product/*.json | wc -l; done
+
 
 ls repo_dags/dag_config | head -5
 ls airflow_home_prd1 | head -5
