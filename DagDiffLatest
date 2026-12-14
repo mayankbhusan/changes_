@@ -1,3 +1,17 @@
+python3 - <<'EOF'
+import json, shutil, os
+os.makedirs('out_monthly/dag_config_monthly/product', exist_ok=True)
+for f, prod in [('vol','VOL'),('prvsn','PRVSN'),('acct_cltrl_rltd','ACCT_CLTRL_RLTD')]:
+    src = 'airflow_home_prd1/dag_config_monthly/product/%s_dependency_config.json' % f
+    p = json.load(open(src))
+    ok = (p == {prod: {}})
+    print(f, p, 'COPIED' if ok else 'NOT COPIED')
+    if ok:
+        shutil.copyfile(src, 'out_monthly/dag_config_monthly/product/%s_dependency_config.json' % f)
+EOF
+ls out_monthly/dag_config_monthly/product | wc -l
+
+
 python3 -c "import json;[print(f.split('/')[-1], {k:len(v) for k,v in json.load(open(f)).items()}) for f in ['airflow_home_prd1/dag_config_monthly/product/vol_dependency_config.json','airflow_home_prd1/dag_config_monthly/product/prvsn_dependency_config.json','airflow_home_prd1/dag_config_monthly/product/acct_cltrl_rltd_dependency_config.json']]"
 cat airflow_home_prd1/dag_config_monthly/product/vol_dependency_config.json | head -c 400
 
