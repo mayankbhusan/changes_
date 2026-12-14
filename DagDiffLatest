@@ -1,3 +1,7 @@
+ls airflow_home_prd1/dag_config_monthly/product/ | grep -E 'vol_|acct_cltrl_rltd|prvsn_'
+python3 -c "import json;[print(f.split('/')[-1], {k:len(v) for k,v in json.load(open(f)).items()}) for f in ['repo_plus/dag_config_monthly/product/vol_dependency_config.json','repo_plus/dag_config_monthly/product/prvsn_dependency_config.json','repo_plus/dag_config_monthly/product/acct_cltrl_rltd_dependency_config.json']]"
+
+
 find out_services -name '*.json' | wc -l
 diff repo_dags/dag_config/product/prvsn_dependency_config.json out_services/dag_config/product/prvsn_dependency_config.json | head -30
 
