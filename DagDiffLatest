@@ -1,4 +1,23 @@
 python3 - <<'EOF'
+import csv
+ref = list(csv.reader(open('dup_kedw_vs_monthly.csv')))
+print('reference row:', ref[1])
+withdir = '/' in ref[1][3]
+rows = [r for r in csv.DictReader(open('dup_uslrr_kedw_vs_daily.csv')) if r['uat_daily_files']]
+w = csv.writer(open('dup_uslrr_vs_daily.csv', 'w'))
+w.writerow(ref[0])
+for r in rows:
+    f = r['uat_daily_files']
+    w.writerow([r['added_file'], r['product'], r['service'], ('dag_config/product/' + f) if withdir else f])
+print(len(rows), 'rows written')
+EOF
+head -3 dup_uslrr_vs_daily.csv
+python3 remove_services.py repo_plus dup_uslrr_vs_daily.csv out_daily_rm
+
+
+
+
+python3 - <<'EOF'
 import csv, glob, json, os
 FOLDERS = ['dag_config','dag_config_monthly','dag_config_USLRR','dag_config_kedw']
 def load(base, folder):
