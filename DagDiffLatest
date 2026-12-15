@@ -1,3 +1,43 @@
+cp -r repo_plus repo_final
+cp -r out_monthly/. repo_final/
+cp -r out_daily_rm/. repo_final/
+cp repo_dags/dag_config/product/trd_dependency_config.json repo_final/dag_config/product/
+python3 - <<'EOF'
+import csv, glob, json, os
+FOL = {'dag_config':'DAILY','dag_config_monthly':'MONTHLY','dag_config_USLRR':'USLRR','dag_config_kedw':'KEDW'}
+def load(base):
+    d = {}
+    for fol, nm in FOL.items():
+        for f in sorted(glob.glob('%s/%s/product/*_dependency_config.json' % (base, fol))):
+            for prod, svcs in json.load(open(f)).items():
+                for s in svcs:
+                    d.setdefault(s, []).append((nm, os.path.basename(f)))
+    return d
+fin = load('repo_final'); prd = load('airflow_home_prd1')
+rows = [r for r in csv.reader(open('added_services_report.csv')) if len(r) >= 4 and r[3].strip() == 'ADDED']
+cnt = {}; hits = []
+for r in rows:
+    own = FOL[r[0].split('/')[0]]
+    if own == 'DAILY' and r[0].endswith('trd_dependency_config.json'):
+        continue
+    cnt[own] = cnt.get(own, 0) + 1
+    others = [x for x in fin.get(r[2], []) if x[0] != own]
+    if others:
+        hits.append((own, r[2], others, prd.get(r[2], [])))
+print('checked:', cnt)
+print('FOUND IN ANOTHER FOLDER:', len(hits))
+for h in hits:
+    print(h[0], h[1], '| UAT also in:', h[2], '| PRD1 has it in:', h[3])
+EOF
+
+
+
+
+
+
+
+
+
 python3 - <<'EOF'
 import csv
 ref = list(csv.reader(open('dup_kedw_vs_monthly.csv')))
