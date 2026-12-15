@@ -1,4 +1,36 @@
 python3 - <<'EOF'
+import csv, glob, json, os
+FOLDERS = ['dag_config','dag_config_monthly','dag_config_USLRR','dag_config_kedw']
+def load(base, folder):
+    d = {}
+    for f in sorted(glob.glob('%s/%s/product/*_dependency_config.json' % (base, folder))):
+        for prod, svcs in json.load(open(f)).items():
+            for s in svcs:
+                d.setdefault(s, []).append(os.path.basename(f))
+    return d
+uat_daily = load('repo_plus', 'dag_config')
+prd_daily = load('airflow_home_prd1', 'dag_config')
+rows = [r for r in csv.reader(open('added_services_report.csv')) if len(r) >= 4 and r[3].strip() == 'ADDED']
+out = []
+for r in rows:
+    fol = 'USLRR' if 'USLRR' in r[0] else ('KEDW' if 'kedw' in r[0].lower() else None)
+    if not fol:
+        continue
+    out.append((fol, r[0], r[1], r[2], ';'.join(uat_daily.get(r[2], [])), ';'.join(prd_daily.get(r[2], []))))
+print('added to USLRR/KEDW:', len(out))
+hits = [o for o in out if o[4]]
+print('ALSO IN UAT DAILY:', len(hits))
+for o in hits:
+    print(o[0], o[3], '| UAT daily:', o[4], '| PRD1 daily:', o[5] or 'NO')
+w = csv.writer(open('dup_uslrr_kedw_vs_daily.csv', 'w'))
+w.writerow(['folder', 'added_file', 'product', 'service', 'uat_daily_files', 'prd1_daily_files'])
+w.writerows(out)
+EOF
+
+
+
+
+python3 - <<'EOF'
 import json, shutil, os
 os.makedirs('out_monthly/dag_config_monthly/product', exist_ok=True)
 for f, prod in [('vol','VOL'),('prvsn','PRVSN'),('acct_cltrl_rltd','ACCT_CLTRL_RLTD')]:
