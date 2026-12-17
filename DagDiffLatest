@@ -1,3 +1,15 @@
+ls -l product/chrt_of_acct*
+grep -n "PGCMST" product/chrt_of_acct_dependency_config.json
+grep -n "PGCMST" /CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config/product/chrt_of_acct_dependency_config.json
+
+for t in M_IFRS9_ACCT_CLASS_XLATE M_PSGL_SRC_LSDR_SRC_SYS_XLATE \
+  M_GL_ACCT_AMT_GRP M_CDL_GLBU_TO_ENTCD_BKCD_XLATE
+do
+  f=$(grep -rliw "$t" . | grep -v dependency_config | tr '\n' ' ')
+  echo "$t => ${f:-MISSING}"
+done
+
+
 cd /CTRLFW/FDP/dev/tools_v2/executables/airflow_home/dag_config_uat_refresh
 
 echo "--- services"
