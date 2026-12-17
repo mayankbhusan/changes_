@@ -1,3 +1,9 @@
+"REVN-EBBS-FPSLPL_EGLEX_AE": {
+    "dependencies": "SUB_LDGR-EBBS-FPSLPL_EGLEX_AE,ACCT-EBBS-ACCOUNT_EGLEX_AE,ACCT-EBBS-PMMKDEAL_EGLEX_AE,PRTY-SCI-SUBPROF,CHRT_OF_ACCT-RDM-PGCMST_CUSTCLS,CHRT_OF_ACCT-RDM-PGCMST_ACCT,PRTY-EBBS-MAST_EGLEX_AE,M_IFRS9_ACCT_CLASS_XLATE,M_PSGL_SRC_LSDR_SRC_SYS_XLATE,M_GL_ACCT_AMT_GRP,M_CDL_GLBU_TO_ENTCD_BKCD_XLATE",
+    "partition_details": "ods_val=${ods_val_param};country_val=AE;tp_sys_val=EBBS;process_id_val=REVN-EBBS-FPSLPL_EGLEX_ALL"
+}
+
+
 cp -r repo_plus repo_final
 cp -r out_monthly/. repo_final/
 cp -r out_daily_rm/. repo_final/
