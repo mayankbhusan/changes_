@@ -223,3 +223,11 @@ python3 merge3.py repo_dags repo_r2 main_latest merged_r2 dag_config/product/prt
 ls -l merged_r2/dag_config/product
 ```
 Expected: `MERGED OK` for both and `ALL OK`; for sub_ldgr `merged` services = `mine` services + 1. `ls` must show the two files WITHOUT `.CONFLICT`/`.UNVERIFIED`.
+
+### 8e. Merged OK (21 Dec: prty_intg ok; sub_ldgr merged 501 = mine 500 + 1 new service from main). Upload + resolve in ADO
+1. WinSCP (Binary): download from `test_mayank/merged_r2/dag_config/product/` to your laptop: `prty_intg_dependency_config.json` and `sub_ldgr_dependency_config.json`.
+2. ADO -> branch `feature/18097663_DAG_SYNC_BETWEEN_UAT_PRD1` -> Files -> `ansible/project_files/non_prod_dags/dag_config/product/` -> `...` -> Upload file(s) -> select BOTH files -> Commit (they replace the old ones).
+3. PR #18097663 -> Overview -> click "2 merge conflicts" -> Resolve conflicts. For each of the 2 files choose the SOURCE version
+   ("Take source version" = your branch, which now already contains main's change + ours) -> complete/resolve.
+   If the options look different from this, STOP and send a screenshot.
+4. Check on the Files tab: `prty_intg` contains `SCRCRD-CMT_BPSI-SCORECARD` plus our 5 added tables; `sub_ldgr` contains `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` plus our new services. Overview must show no merge conflicts.
