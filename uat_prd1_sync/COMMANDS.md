@@ -331,3 +331,25 @@ python3 merge3.py repo_dags repo_r2 main_few merged_few $(cat few.txt) --auto
 ```
 Read per file: `THEIRS UNCHANGED` = upload our file from upload_r2 as is. `MERGED OK` = upload the file from `merged_few/dag_config/product/` instead. `CONFLICTS` / `VERIFY FAILED` = STOP and send the screenshot.
 5. Then A4 (new branch, upload, new PR).
+
+### A3 RESULT (21 Dec): scrcrd and subl_pebal_coa_recon both MERGED OK (main changed them too). Build the FINAL upload folder
+Final set = the 54 files of `upload_r2`, with these 4 DAILY files replaced by the merged ones:
+`prty_intg`, `sub_ldgr` (from merged_r2) and `scrcrd`, `subl_pebal_coa_recon` (from merged_few). All other 50 files are safe as they are (main did not change them after our base).
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+rm -rf upload_final
+cp -r upload_r2 upload_final
+cp merged_r2/dag_config/product/prty_intg_dependency_config.json upload_final/dag_config/product/
+cp merged_r2/dag_config/product/sub_ldgr_dependency_config.json upload_final/dag_config/product/
+cp merged_few/dag_config/product/scrcrd_dependency_config.json upload_final/dag_config/product/
+cp merged_few/dag_config/product/subl_pebal_coa_recon_dependency_config.json upload_final/dag_config/product/
+```
+Check (all 4 must print `same`, count must be 54, no `BAD` line):
+```
+for f in prty_intg sub_ldgr; do cmp -s merged_r2/dag_config/product/${f}_dependency_config.json upload_final/dag_config/product/${f}_dependency_config.json && echo "same $f" || echo "DIFFERENT $f"; done
+for f in scrcrd subl_pebal_coa_recon; do cmp -s merged_few/dag_config/product/${f}_dependency_config.json upload_final/dag_config/product/${f}_dependency_config.json && echo "same $f" || echo "DIFFERENT $f"; done
+find upload_final -name "*.json" | while IFS= read -r f; do python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f" || echo "BAD $f"; done
+find upload_final -name "*.json" | wc -l
+ls upload_final
+```
+Then WinSCP (Binary): download the WHOLE folder `test_mayank/upload_final/` to the laptop (use a NEW laptop folder, do not mix with the old upload files) and do A4: new branch `feature/18097663_DAG_SYNC_V2` from `catalyst/main`, upload the 4 folders from `upload_final`, new PR.
