@@ -406,11 +406,12 @@ python3 zilesh_report.py check_r2.csv zilesh_report
 ls -l zilesh_report
 cat zilesh_report/0_summary.txt
 ```
-Expected counts: file 1 = 3 rows (the held PRD1 mistakes), file 2 = 483 service rows (719 tables), file 3 = 23 rows, file 4 = 1 row (ecl_prvsn_rtl run_on_days 26 vs 01).
+Expected counts: file 1 = 3 rows (the held PRD1 mistakes); rename files 2a + 2b together = the 483 service rows / 719 tables (2a = PRD1 name has DF or EGLEX, decided: keep PRD1 name; 2b = still for Zilesh); file 3 = 23 rows; file 4 = 1 row (ecl_prvsn_rtl run_on_days 26 vs 01).
 3. WinSCP (Binary): download the folder `zilesh_report` to the laptop. Open the 4 `.csv` files in Excel (columns: file, service, UAT value, PRD1 value).
 4. Send them to Zilesh (Teams/email attachment) together with the PR link. Do NOT put these files in GitHub (they contain office table and service names).
 What each file answers for Zilesh:
 - `1_held_PRD1_tables.csv` - PRD1 tables with no UAT equivalent (the 3 known PRD1 mistakes): add them or not?
-- `2_rename_only.csv` - UAT table name next to PRD1 table name: should UAT adopt the PRD1 names?
+- `2a_rename_KEEP_PRD1.csv` - renames where the PRD1 name has DF or EGLEX: decided, UAT will use the PRD1 name (for information only).
+- `2b_rename_needs_decision.csv` - the other renames, UAT table next to PRD1 table: should UAT adopt the PRD1 names?
 - `3_partition_details.csv` - which partition_details value is right (the `note` column flags GB/MY mistakes in UAT)?
 - `4_other_fields.csv` - monthly `run_on_days`: 26 (UAT) or 01 (PRD1)?

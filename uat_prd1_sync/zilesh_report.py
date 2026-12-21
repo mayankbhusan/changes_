@@ -9,7 +9,8 @@ Usage:
 
 Files written to <out_dir>:
   1_held_PRD1_tables.csv     PRD1 has tables that UAT does not have in ANY form (the held rows / PRD1 mistakes)
-  2_rename_only.csv          one row per renamed table: UAT table  <->  PRD1 table (naming only)
+  2a_rename_KEEP_PRD1.csv    renamed tables whose PRD1 name has DF or EGLEX -> decided: use the PRD1 name (no question)
+  2b_rename_needs_decision.csv  the other renamed tables: UAT table <-> PRD1 table (Zilesh to decide)
   3_partition_details.csv    partition_details differences, UAT vs PRD1 (+ note if a GB service has country MY)
   4_other_fields.csv         other fields (e.g. run_on_days), UAT vs PRD1
   0_summary.txt              the counts
@@ -42,6 +43,11 @@ def canon(t):  # same rules as remaining_real.py
     return t
 
 
+def keep_prd1(t):
+    # rule from Mayank (21 Dec): if the PRD1 table name contains the word DF or EGLEX, keep the PRD1 name
+    return bool({'DF', 'EGLEX'} & set(re.split(r'[^A-Za-z0-9]+', t.upper())))
+
+
 def val(x):
     try:
         v = json.loads(x)
@@ -71,8 +77,11 @@ def main():
     os.makedirs(out, exist_ok=True)
     f1, w1 = writer(os.path.join(out, '1_held_PRD1_tables.csv'),
                     ['file', 'service', 'tables_only_in_PRD1', 'UAT_dependencies', 'PRD1_dependencies'])
-    f2, w2 = writer(os.path.join(out, '2_rename_only.csv'),
+    f2, w2 = writer(os.path.join(out, '2b_rename_needs_decision.csv'),
                     ['file', 'service', 'UAT_table', 'PRD1_table'])
+    f2a, w2a = writer(os.path.join(out, '2a_rename_KEEP_PRD1.csv'),
+                      ['file', 'service', 'UAT_table', 'PRD1_table'])
+    n2a = 0
     f3, w3 = writer(os.path.join(out, '3_partition_details.csv'),
                     ['file', 'service', 'UAT_value', 'PRD1_value', 'note'])
     f4, w4 = writer(os.path.join(out, '4_other_fields.csv'),
@@ -109,7 +118,11 @@ def main():
                     mates = ucan.get(canon(t), [])
                     if mates:
                         for m in mates:
-                            w2.writerow([r['file'], svc, m, t])
+                            if keep_prd1(t):
+                                w2a.writerow([r['file'], svc, m, t])
+                                n2a += 1
+                            else:
+                                w2.writerow([r['file'], svc, m, t])
                         n2_pairs += 1
                     else:  # UAT already has this table under the PRD1 name
                         w2.writerow([r['file'], svc, '(UAT has an equivalent already)', t])
@@ -125,11 +138,12 @@ def main():
         else:
             w4.writerow([r['file'], svc, field, uv, pv])
             n4 += 1
-    for f in (f1, f2, f3, f4):
+    for f in (f1, f2, f2a, f3, f4):
         f.close()
     lines = [
         '1_held_PRD1_tables.csv   : %d rows  (PRD1 tables UAT does not have in any form)' % n1,
-        '2_rename_only.csv        : %d service rows, %d renamed-table pairs, %d tables already present under PRD1 name'
+        '2a_rename_KEEP_PRD1.csv  : %d table pairs (PRD1 name has DF or EGLEX -> keep PRD1 name, decided)' % n2a,
+        '2b_rename_needs_decision : same renames minus 2a; %d service rows / %d table pairs in total, %d already under PRD1 name'
         % (n2_rows, n2_pairs, unpaired),
         '3_partition_details.csv  : %d rows' % n3,
         '4_other_fields.csv       : %d rows' % n4,
