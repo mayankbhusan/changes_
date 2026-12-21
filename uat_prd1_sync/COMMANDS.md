@@ -140,3 +140,20 @@ find upload_r2 -name '*.json' | sort
 ```
 Download `upload_r2` with WinSCP (Binary) and upload each file to the same folder name under
 `ansible/project_files/non_prod_dags/` on the PR branch (see section 6).
+
+### 7e. Where we are (21 Dec) - run these next, in this order
+
+Done already on the server: `repo_r2` created; 7b table additions applied (pass 1 +377 tables, pass 2 +477 tables, all OK;
+3 rows held in `swap_hold.csv`). The first try of 7a failed (old CSV header) - redo it like this. It MUST run on `repo_r2`
+(not `repo_final`), otherwise the table additions to the daily `acct` file are lost:
+
+```
+sed -i '1s/.*/kedw_file,product,service,also_in_monthly_file/' tsys_rm.csv
+python3 remove_services.py repo_r2 tsys_rm.csv out_tsys_rm
+cp -r out_tsys_rm/. repo_r2/
+grep -cE 'ACCT-TSYS-(CACCOUNTS|CARDX|CINSTALMENTS)"' repo_r2/dag_config/product/acct_dependency_config.json
+```
+Expected: `OK ... -3 services`, `FILES NEEDING CHECK: 0`, grep prints `0`.
+(The fixed `list_to_removal_csv.py` / `make_removal_csv.py` in this folder already write the right header.)
+
+Then run 7c (verify) and 7d (collect files), and send the screenshots.
