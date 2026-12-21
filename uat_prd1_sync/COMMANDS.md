@@ -312,3 +312,22 @@ python3 merge3.py repo_dags repo_r2 main_few merged_few $(cat few.txt) --auto
 3. Upload folder by folder to the new branch under `ansible/project_files/non_prod_dags/<folder>/product/`: dag_config, dag_config_monthly, dag_config_USLRR, dag_config_kedw (Upload file(s) -> Commit).
 4. New PR: source V2 -> target `catalyst/main`, title `DAG_SYNC_BETWEEN_UAT_PRD1`, work item 18097663, reviewers Zilesh, `ADO-51282-Engineer-review`, Rajan Gunasekaran. Overview must show NO merge conflicts.
 5. Abandon old PR #18097663 (Overview -> `...` -> Abandon). Comment in the new PR: "Replaces #18097663 (conflicts with main)".
+
+### A1 RESULT (21 Dec): 2 of our files were also changed on main -> do A2/A3 for exactly these
+`few.txt` = `dag_config/product/scrcrd_dependency_config.json` and `dag_config/product/subl_pebal_coa_recon_dependency_config.json` (both DAILY). No other file needs a check.
+1. Server:
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+mkdir -p main_few/dag_config/product
+```
+2. ADO -> Files -> branch `catalyst/main` -> `ansible/project_files/non_prod_dags/dag_config/product/` -> for EACH of the 2 files: `...` -> Download.
+3. WinSCP (Binary): upload both into `test_mayank/main_few/dag_config/product/`. Check:
+```
+ls -l main_few/dag_config/product
+```
+4. Merge check:
+```
+python3 merge3.py repo_dags repo_r2 main_few merged_few $(cat few.txt) --auto
+```
+Read per file: `THEIRS UNCHANGED` = upload our file from upload_r2 as is. `MERGED OK` = upload the file from `merged_few/dag_config/product/` instead. `CONFLICTS` / `VERIFY FAILED` = STOP and send the screenshot.
+5. Then A4 (new branch, upload, new PR).
