@@ -13,7 +13,7 @@ Example (we added to DAILY, remove the copy from MONTHLY):
     python3 remove_services.py repo_final dup_daily_vs_monthly.csv out_daily_vs_monthly_rm
 
 The output file has the same columns as dup_kedw_vs_monthly.csv:
-    kedw_file,product,service,also_in_monthly_file
+    kedw_file,product,service,also_in_monthly_file   (the last column is the file the service is removed FROM)
 Nothing is changed in <final_dir>; this only writes <out.csv>.
 """
 import csv, glob, json, os, sys
@@ -32,7 +32,7 @@ def main():
     n = 0
     with open(out, 'w', newline='') as fh:
         w = csv.writer(fh)
-        w.writerow(['added_file', 'product', 'service', 'also_in_file'])
+        w.writerow(['kedw_file', 'product', 'service', 'also_in_monthly_file'])  # names remove_services.py reads
         for r in csv.DictReader(open(overlaps)):
             if r['own'] != own or r['other'] != other:
                 continue

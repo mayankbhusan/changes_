@@ -32,7 +32,7 @@ def main():
     n = 0
     with open(out, 'w', newline='') as fh:
         w = csv.writer(fh)
-        w.writerow(['added_file', 'product', 'service', 'also_in_file'])
+        w.writerow(['kedw_file', 'product', 'service', 'also_in_monthly_file'])  # names remove_services.py reads
         for s in names:
             hits = found.get(s, [])
             if len(hits) != 1:
