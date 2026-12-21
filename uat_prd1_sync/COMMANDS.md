@@ -178,3 +178,39 @@ Then:
 3. Do it once per folder (4 times). Expected counts: `dag_config/product` 37, `dag_config_monthly/product` 11, `dag_config_USLRR/product` 4, `dag_config_kedw/product` 2.
 4. Open the PR Files tab and check the changed-file count.
 
+
+## 8. PR #18097663 shows "2 merge conflicts" (prty_intg, sub_ldgr) - 21 Dec
+
+Cause: someone changed the same two files on `catalyst/main` after our branch was created.
+Do NOT click "Take source" / "Take target" yet. First build a file that has THEIR change AND OURS.
+
+### 8a. Download the CURRENT versions from the target branch (ADO, in the browser)
+ADO -> Repos -> Files -> branch selector: `catalyst/main` -> open each path below -> `...` -> Download:
+- `ansible/project_files/non_prod_dags/dag_config/product/prty_intg_dependency_config.json`
+- `ansible/project_files/non_prod_dags/dag_config/product/sub_ldgr_dependency_config.json`
+- `ansible/project_files/non_prod_dags/dag_config_USLRR/product/sub_ldgr_dependency_config.json`
+
+The two `sub_ldgr` files have the same name: after the 2nd download remove the " (1)" from its name.
+(The 3rd file is only to find out whether the USLRR one is also changed on main.)
+
+### 8b. Put them on the server (WinSCP, Binary) in these folders - create them if missing
+```
+/CTRLFW/FDP/dev/ingestion/scripts/test_mayank/main_latest/dag_config/product/          <- prty_intg + sub_ldgr (daily)
+/CTRLFW/FDP/dev/ingestion/scripts/test_mayank/main_latest/dag_config_USLRR/product/    <- sub_ldgr (USLRR)
+```
+Also copy `uat_prd1_sync/merge3.py` from GitHub into `test_mayank`.
+
+### 8c. Merge + check (read-only on your folders; writes only into merged_r2)
+```
+pwd
+ls main_latest/dag_config/product main_latest/dag_config_USLRR/product
+python3 merge3.py repo_dags repo_r2 main_latest merged_r2 dag_config/product/prty_intg_dependency_config.json dag_config/product/sub_ldgr_dependency_config.json dag_config_USLRR/product/sub_ldgr_dependency_config.json
+```
+Read the result per file:
+- `base->mine` must be about `-2 +2` for prty_intg and about `-55 +87` for daily sub_ldgr (= the PR diff). If it is very different, STOP and send the screenshot.
+- `THEIRS UNCHANGED` = that file is not the conflict, nothing to do for it.
+- `MERGED OK` = merged and verified file is in `merged_r2/...` (this one gets uploaded).
+- `CONFLICTS n` = both changed the same lines; the tool lists them. Send the screenshot. Nothing is written for upload (only `.CONFLICT` file).
+- `VERIFY FAILED` = send the screenshot. Never upload `.CONFLICT` or `.UNVERIFIED` files.
+
+Only if I ask you to (conflicts are on `dependencies` lines of the same service), re-run the same command with `--auto-deps` at the end.
