@@ -82,10 +82,61 @@ grep -c '.json' by_folder/daily/prd1_only_services.txt            # files
 3. Open `ansible/project_files/non_prod_dags/<dag_config folder>/product/` -> Upload file(s) -> Commit to the same branch.
 4. Files tab of the PR: removals show red lines only; added services show green lines only.
 
-## 7. Still pending
+## 7. Round 2 - decisions (21 Dec)
 
-- 3 services in DAILY (`ACCT-TSYS-CACCOUNTS`, `ACCT-TSYS-CARDX`, `ACCT-TSYS-CINSTALMENTS`)
-  also exist in UAT MONTHLY `acct`; PRD1 has them only in DAILY. Waiting for Zilesh: remove from MONTHLY?
-- LN service added with `DTP_MY_*` dependencies (known PRD1 mistake): ask Zilesh keep or skip.
-- Next PR: 167 pure-add table additions (`apply_pure_add.py`, base = `repo_final`, never plain `repo_dags`),
-  218 real-extra rows, 23 partition rows, monthly `run_on_days` (`ecl_prvsn_rtl`: 26 in UAT vs 01 in PRD1).
+- Jaya Prakash (BA): TSYS product services are consumed month-end only but ingestion runs daily; list to be
+  confirmed by BAs in January. Guna: proceed with the sync EXCEPT these 3 services:
+  `ACCT-TSYS-CACCOUNTS`, `ACCT-TSYS-CARDX`, `ACCT-TSYS-CINSTALMENTS`.
+  -> take them back OUT of DAILY (UAT stays as it was: they remain in MONTHLY). Revisit in January.
+- Add the missing tables (`dependencies`) that PRD1 has: `pure_add.csv` (167) and `swap_real_extra.csv` (218).
+  Known PRD1 mistakes are HELD (not added): `MASTCRG_EGLEX_NP`, `DTP_MY_*` in LN services -> ask Zilesh.
+- NOT in this round (Zilesh decides first): partition_details differences (23), monthly `run_on_days`
+  (`ecl_prvsn_rtl` 26 vs 01), the UAT GB/MY mistakes.
+
+### 7a. Take the 3 TSYS services out of DAILY
+
+`repo_final` = what the PR holds right now. All new work goes into a NEW folder `repo_r2` (must not exist).
+
+```
+cp -r repo_final repo_r2
+python3 list_to_removal_csv.py repo_final DAILY tsys_rm.csv ACCT-TSYS-CACCOUNTS ACCT-TSYS-CARDX ACCT-TSYS-CINSTALMENTS
+python3 remove_services.py repo_final tsys_rm.csv out_tsys_rm
+cp -r out_tsys_rm/. repo_r2/
+diff repo_dags/dag_config/product/acct_dependency_config.json repo_r2/dag_config/product/acct_dependency_config.json && echo SAME_AS_ORIGINAL_UAT
+```
+Expected: `3 of 3 rows written`, one `OK ... -3 services`, `FILES NEEDING CHECK: 0`.
+`SAME_AS_ORIGINAL_UAT` means the PR no longer changes the daily `acct` file at all (good).
+
+### 7b. Add the missing tables
+
+```
+python3 filter_rows.py swap_real_extra.csv swap_keep.csv swap_hold.csv
+python3 apply_pure_add.py repo_r2 pure_add.csv out_dep1
+cp -r out_dep1/. repo_r2/
+python3 apply_pure_add.py repo_r2 swap_keep.csv out_dep2
+cp -r out_dep2/. repo_r2/
+```
+- `NOT FOUND, skipped` lines are expected for services we removed on purpose (USLRR copies in DAILY, emptied monthly files).
+- Every file line must end with `OK`. Any `CHECK (changed lines=...)` or `SKIPPED` -> stop and send a screenshot.
+- `swap_hold.csv` = rows held back for Zilesh.
+
+### 7c. Verify against PRD1 (read-only, new output file)
+
+```
+python3 dag_diff.py repo_r2 airflow_home_prd1 > check_r2.csv
+python3 remaining_diff.py check_r2.csv
+```
+Expected: `dependencies: PRD1 has tables UAT lacks (still to add)` = only the HELD tables;
+`PRD1_ONLY` = 5 (2 `trd` services kept out because they are in USLRR + the 3 TSYS services).
+
+### 7d. Collect only the files that changed in this round
+
+```
+mkdir upload_r2
+cd repo_r2
+for f in $(find . -name '*.json'); do cmp -s "$f" "../repo_final/$f" || { mkdir -p "../upload_r2/$(dirname $f)"; cp "$f" "../upload_r2/$f"; }; done
+cd ..
+find upload_r2 -name '*.json' | sort
+```
+Download `upload_r2` with WinSCP (Binary) and upload each file to the same folder name under
+`ansible/project_files/non_prod_dags/` on the PR branch (see section 6).
