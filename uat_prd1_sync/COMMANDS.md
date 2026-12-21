@@ -375,3 +375,23 @@ ls -l upload_r2/dag_config/product/scrcrd_dependency_config.json
    - `prty_intg_dependency_config.json`: small (about -1 +1), it must still contain `SCRCRD-CMT_BPSI-SCORECARD` with our 5 added tables
    - `sub_ldgr_dependency_config.json`: no red lines for `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` (main's service must still be there)
    If any file shows red lines that are not ours, STOP and send the screenshot.
+
+## A6. FIX (21 Dec 17:15): commit 89c009f6 (5:12 pm) put the 4 USLRR files (acct, pe_bal, sub_ldgr, trd) into the DAILY folder and overwrote the daily ones. The 4 merged fix files were NOT uploaded.
+Re-upload 7 correct DAILY files from `upload_final/dag_config/product/`: prty_intg, sub_ldgr, scrcrd, subl_pebal_coa_recon (merged ones) + acct, pe_bal, trd (daily versions).
+1. Server:
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+rm -rf upload_fix7
+mkdir upload_fix7
+for f in prty_intg sub_ldgr scrcrd subl_pebal_coa_recon acct pe_bal trd; do cp upload_final/dag_config/product/${f}_dependency_config.json upload_fix7/ || echo "MISSING $f"; done
+ls -l upload_fix7
+echo "--- USLRR versions (same names, must have DIFFERENT sizes - these must NOT go to the daily folder):"
+ls -l upload_final/dag_config_USLRR/product/
+echo "--- expected diff of acct/pe_bal/trd vs base (compare with the PR Files tab):"
+for f in acct pe_bal trd; do a=$(diff repo_dags/dag_config/product/${f}_dependency_config.json upload_fix7/${f}_dependency_config.json | grep -c '^<'); b=$(diff repo_dags/dag_config/product/${f}_dependency_config.json upload_fix7/${f}_dependency_config.json | grep -c '^>'); echo "$f -$a +$b"; done
+```
+2. WinSCP (Binary): download `upload_fix7` into a NEW EMPTY laptop folder (not the old ones). Check in Windows that the 7 sizes equal the `ls -l` bytes.
+3. ADO -> branch `feature/18097663_DAG_SYNC_V2` -> `ansible/project_files/non_prod_dags/dag_config/product/` (the folder path must END in `dag_config/product`, NOT dag_config_USLRR) -> `...` -> Upload file(s) -> select all 7 -> Commit.
+4. In the new commit page (PR -> Commits -> top commit) check the 7 files are listed, and `acct_dependency_config.json` shows about +1267 -39 (the reverse of the bad commit).
+5. PR Files tab, Ctrl+F5: scrcrd must be -4 +4 (no red lines at the bottom), subl_pebal_coa_recon -6 +6; acct/pe_bal/trd must match the numbers printed in step 1.
+6. Also check the USLRR folder in the PR: the 4 files there (acct, pe_bal, sub_ldgr, trd) must contain `_USLRR` services (they must stay as they are).
