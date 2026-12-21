@@ -164,3 +164,17 @@ Expected: `OK ... -3 services`, `FILES NEEDING CHECK: 0`, grep prints `0`.
 (The fixed `list_to_removal_csv.py` / `make_removal_csv.py` in this folder already write the right header.)
 
 Then run 7c (verify) and 7d (collect files), and send the screenshots.
+
+### 7f. Check the 54 files, then upload to the PR (21 Dec: collect_changed gave 54 files)
+
+On the server, from `test_mayank`. Prints `BAD <file>` for any file that is not valid JSON, then the count. Expect NO "BAD" line and `checked: 54`:
+```
+find upload_r2 -name '*.json' | while read f; do python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null || echo "BAD $f"; done; echo "checked: $(find upload_r2 -name '*.json' | wc -l)"
+```
+Then:
+1. WinSCP (Binary): download the whole `upload_r2` folder to your laptop.
+2. ADO -> PR branch `feature/18097663_DAG_SYNC_BETWEEN_UAT_PRD1` -> Files -> open
+   `ansible/project_files/non_prod_dags/<folder>/product/` -> `...` -> Upload file(s) -> select ALL files from the SAME folder name in `upload_r2` -> Commit.
+3. Do it once per folder (4 times). Expected counts: `dag_config/product` 37, `dag_config_monthly/product` 11, `dag_config_USLRR/product` 4, `dag_config_kedw/product` 2.
+4. Open the PR Files tab and check the changed-file count.
+
