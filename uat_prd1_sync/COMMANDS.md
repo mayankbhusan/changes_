@@ -353,3 +353,25 @@ find upload_final -name "*.json" | wc -l
 ls upload_final
 ```
 Then WinSCP (Binary): download the WHOLE folder `test_mayank/upload_final/` to the laptop (use a NEW laptop folder, do not mix with the old upload files) and do A4: new branch `feature/18097663_DAG_SYNC_V2` from `catalyst/main`, upload the 4 folders from `upload_final`, new PR.
+
+## A5. FIX (21 Dec): new PR !3797121 shows scrcrd -8 +4 (must be -4 +4) = old unmerged file was uploaded. Re-upload the 4 merged files
+The 4 merged DAILY files: prty_intg, sub_ldgr, scrcrd, subl_pebal_coa_recon. Re-upload all 4 fresh from the server.
+1. Server (puts the 4 into one small folder and prints sizes + checksums):
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+rm -rf upload_fix4
+mkdir upload_fix4
+for f in prty_intg sub_ldgr scrcrd subl_pebal_coa_recon; do cp upload_final/dag_config/product/${f}_dependency_config.json upload_fix4/; done
+ls -l upload_fix4
+md5sum upload_fix4/*
+echo "--- OLD scrcrd (upload_r2) - merged one above must be BIGGER:"
+ls -l upload_r2/dag_config/product/scrcrd_dependency_config.json
+```
+2. WinSCP (Binary): download the folder `upload_fix4` into a NEW EMPTY laptop folder. In Windows, check the size of each of the 4 files = the byte size shown by `ls -l` (scrcrd must be bigger than the old one).
+3. ADO -> branch `feature/18097663_DAG_SYNC_V2` -> `ansible/project_files/non_prod_dags/dag_config/product/` -> `...` -> Upload file(s) -> select the 4 files -> Commit (they replace the old ones; the PR updates by itself).
+4. PR !3797121 -> Files tab, expected diff of each file vs main:
+   - `scrcrd_dependency_config.json`: **-4 +4**, and NO red lines at the bottom of the file
+   - `subl_pebal_coa_recon_dependency_config.json`: **-6 +6**
+   - `prty_intg_dependency_config.json`: small (about -1 +1), it must still contain `SCRCRD-CMT_BPSI-SCORECARD` with our 5 added tables
+   - `sub_ldgr_dependency_config.json`: no red lines for `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` (main's service must still be there)
+   If any file shows red lines that are not ours, STOP and send the screenshot.
