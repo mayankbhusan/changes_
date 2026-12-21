@@ -279,3 +279,36 @@ Same as round 2 (4 uploads). Files with the same name replace the old ones.
 Pull requests -> New pull request -> source `feature/18097663_DAG_SYNC_V2` -> target `catalyst/main` -> title `DAG_SYNC_BETWEEN_UAT_PRD1` -> link work item 18097663 -> add reviewers `ADO-51282-Engineer-review`, `Rajan Gunasekaran`, and Zilesh -> Create.
 Overview must show NO merge conflicts. Files tab: check `prty_intg` has `SCRCRD-CMT_BPSI-SCORECARD` + our 5 tables, and `sub_ldgr` has `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` + our new services.
 Then abandon old PR #18097663 (Overview -> `...` -> Abandon) and add a comment in the new PR: "Replaces #18097663 (conflicts with main)".
+
+## 9-ALT. NO zip download: new branch from main, only check the files main changed (21 Dec) - USE THIS INSTEAD OF 9a-9c
+Main changed these dependency configs after 9 Dec: sub_ldgr, grp_emp_rltd (10 Dec), subl_pebal_coa_recon (11, 15 Dec), scrcrd, prty_intg, rm_lmt (16 Dec), revn_ebbs, sub_ldgr (17 Dec).
+prty_intg and sub_ldgr are already merged (merged_r2). Check the rest only if they are in our 54 files.
+
+### A1. Server: which of them are in our 54 files
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+find upload_r2 -name "*.json" | grep -E "revn_ebbs|rm_lmt|scrcrd|subl_pebal|grp_emp" | sed 's#^upload_r2/##' | sort | tee few.txt
+```
+Empty output = none of them is ours = go straight to A4 (nothing more to check).
+
+### A2. Download ONLY those files from catalyst/main
+ADO -> Files -> branch `catalyst/main` -> `ansible/project_files/non_prod_dags/<folder>/product/<file>` -> `...` -> Download.
+WinSCP (Binary) -> `test_mayank/main_few/<folder>/product/<file>` (same folder and file name as in few.txt). Create folders first, example:
+```
+mkdir -p main_few/dag_config/product main_few/dag_config_monthly/product main_few/dag_config_USLRR/product main_few/dag_config_kedw/product
+```
+
+### A3. Merge check of only these files (needs the NEW merge3.py)
+```
+python3 merge3.py repo_dags repo_r2 main_few merged_few $(cat few.txt) --auto
+```
+- `THEIRS UNCHANGED` = main did not change it after our base, our file is safe, upload the one from upload_r2.
+- `MERGED OK` = main changed it too; upload the file from `merged_few/<folder>/product/` INSTEAD of the upload_r2 one.
+- `CONFLICTS` / `VERIFY FAILED` = STOP, send screenshot, upload nothing.
+
+### A4. New branch, upload, new PR
+1. ADO -> Repos -> Branches -> New branch -> `feature/18097663_DAG_SYNC_V2`, based on `catalyst/main`.
+2. Laptop files to upload = the 54 files of upload_r2 with these replaced: daily `prty_intg` and `sub_ldgr` from `merged_r2/dag_config/product/` (merged ones), plus any `MERGED OK` files from A3.
+3. Upload folder by folder to the new branch under `ansible/project_files/non_prod_dags/<folder>/product/`: dag_config, dag_config_monthly, dag_config_USLRR, dag_config_kedw (Upload file(s) -> Commit).
+4. New PR: source V2 -> target `catalyst/main`, title `DAG_SYNC_BETWEEN_UAT_PRD1`, work item 18097663, reviewers Zilesh, `ADO-51282-Engineer-review`, Rajan Gunasekaran. Overview must show NO merge conflicts.
+5. Abandon old PR #18097663 (Overview -> `...` -> Abandon). Comment in the new PR: "Replaces #18097663 (conflicts with main)".
