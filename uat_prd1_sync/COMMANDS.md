@@ -213,4 +213,13 @@ Read the result per file:
 - `CONFLICTS n` = both changed the same lines; the tool lists them. Send the screenshot. Nothing is written for upload (only `.CONFLICT` file).
 - `VERIFY FAILED` = send the screenshot. Never upload `.CONFLICT` or `.UNVERIFIED` files.
 
-Only if I ask you to (conflicts are on `dependencies` lines of the same service), re-run the same command with `--auto-deps` at the end.
+### 8d. 21 Dec result and the re-run (copy the NEW merge3.py from GitHub to the server first, overwrite the old one)
+Result of 8c: base is right (`-2 +2` and `-55 +87`), USLRR `sub_ldgr` is NOT changed on main (nothing to do for it), and 2 small conflicts:
+- `prty_intg` (daily): both sides only ADDED tables to the same dependencies line (target added `SCRCRD-CMT_BPSI-SCORECARD`, we added 5 tables).
+- `sub_ldgr` (daily): both sides APPENDED new services at the end of the file (target added `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE`).
+Both are safe to combine. Re-run with `--auto` (only combines those two safe patterns; anything else stays a conflict):
+```
+python3 merge3.py repo_dags repo_r2 main_latest merged_r2 dag_config/product/prty_intg_dependency_config.json dag_config/product/sub_ldgr_dependency_config.json --auto
+ls -l merged_r2/dag_config/product
+```
+Expected: `MERGED OK` for both and `ALL OK`; for sub_ldgr `merged` services = `mine` services + 1. `ls` must show the two files WITHOUT `.CONFLICT`/`.UNVERIFIED`.

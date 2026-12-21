@@ -19,8 +19,11 @@ Per file it prints one status:
   MERGED OK          clean merge AND verified      -> written to <out_dir>/<relpath>   (upload this one)
   CONFLICTS n        both changed the same lines   -> written to <out_dir>/<relpath>.CONFLICT (NEVER upload)
   VERIFY FAILED      merged text disagrees with the check -> written to <out_dir>/<relpath>.UNVERIFIED (NEVER upload)
---auto-deps: ONLY for conflicts where both sides edited the same "dependencies" line of a service:
-  result = THEIR tables + the tables YOU added, minus tables either side removed. Run without it first.
+--auto: resolves ONLY these two safe patterns, anything else stays a conflict:
+  (1) both sides only ADDED tables to the same "dependencies" line  -> their tables + the ones you added
+      (if either side REMOVED a table it stays a conflict for you to review)
+  (2) both sides appended new services at the end of the same product -> your new services, then theirs
+  Run without --auto first to see the conflicts. (--auto-deps is accepted as an alias.)
 Writes only inside <out_dir>. Never changes the input folders.
 """
 import difflib, json, os, re, sys
@@ -60,10 +63,36 @@ def auto_dep(bseg, aseg, tseg):
     if not (mb and ma and mt):
         return None
     tb, ta, tt = tables(mb.group(2)), tables(ma.group(2)), tables(mt.group(2))
-    rem = (set(tb) - set(ta)) | (set(tb) - set(tt))
-    res = [t for t in tt if t not in rem]
+    if (set(tb) - set(ta)) or (set(tb) - set(tt)):
+        return None
+    res = list(tt)
     res += [t for t in ta if t not in set(tb) and t not in res]
     return [mt.group(1) + ','.join(res) + mt.group(3)]
+
+
+def auto_append(bseg, aseg, tseg):
+    # shape B: both sides INSERTED new service blocks at the same spot (base side of the conflict is empty);
+    # the closing brace after the conflict (not part of it) closes the last new block of each side
+    if len(bseg) == 0 and len(aseg) >= 2 and len(tseg) >= 2:
+        if aseg[0].strip() != '},' or aseg[0] != tseg[0]:
+            return None
+        for seg in (aseg, tseg):
+            lastl = seg[-1].strip()
+            if lastl.endswith(',') or lastl.startswith('}'):
+                return None
+        a = aseg if aseg[-1].endswith('\n') else aseg[:-1] + [aseg[-1] + '\n']
+        return a + [aseg[0]] + tseg[1:]
+    # shape A: base closing brace line was replaced by both sides
+    if len(bseg) != 1 or bseg[0].strip() != '}' or len(aseg) < 2 or len(tseg) < 2:
+        return None
+    first = bseg[0].rstrip('\r\n') + ','
+    if aseg[0].rstrip('\r\n') != first or tseg[0].rstrip('\r\n') != first:
+        return None
+    if aseg[-1].strip() != '}' or tseg[-1].strip() != '}':
+        return None
+    last = aseg[-1].rstrip('\r\n')
+    nl = aseg[-1][len(last):] or '\n'
+    return aseg[:-1] + [last + ',' + nl] + tseg[1:]
 
 
 def merge_lines(base, a, b, auto):
@@ -91,7 +120,7 @@ def merge_lines(base, a, b, auto):
         if ra is None or rb is None or ra == rb:
             out += ra if ra is not None else rb
             continue
-        fixed = auto_dep(base[s:e], ra, rb) if auto else None
+        fixed = (auto_dep(base[s:e], ra, rb) or auto_append(base[s:e], ra, rb)) if auto else None
         if fixed is not None:
             out += fixed
             continue
@@ -114,6 +143,13 @@ def svc_of(lines_before):
 def show_conflict(n, c, merged_lines):
     start, bseg, aseg, tseg = c
     print('  conflict %d near line %d, service %s' % (n, start, svc_of(merged_lines[:start])))
+    names = lambda seg: re.findall(r'^\s*"([^"]+)"\s*:\s*\{', ''.join(seg), re.M)
+    if max(len(bseg), len(aseg), len(tseg)) > 3:
+        nb = set(names(bseg))
+        print('    BASE   %d lines' % len(bseg))
+        print('    MINE   %d lines, new services: %s' % (len(aseg), [x for x in names(aseg) if x not in nb]))
+        print('    THEIRS %d lines, new services: %s' % (len(tseg), [x for x in names(tseg) if x not in nb]))
+        return
     for name, seg in (('BASE  ', bseg), ('MINE  ', aseg), ('THEIRS', tseg)):
         if len(seg) == 1 and DEP.match(seg[0]):
             print('    %s dependencies: %s' % (name, ','.join(tables(DEP.match(seg[0]).group(2)))))
@@ -173,8 +209,8 @@ def count(base, other):
 
 
 def main():
-    args = [x for x in sys.argv[1:] if x != '--auto-deps']
-    auto = '--auto-deps' in sys.argv
+    args = [x for x in sys.argv[1:] if x not in ('--auto', '--auto-deps')]
+    auto = '--auto' in sys.argv or '--auto-deps' in sys.argv
     if len(args) < 5:
         print(__doc__)
         sys.exit(1)
@@ -199,6 +235,9 @@ def main():
         out, conf = merge_lines(bl, ml, tl, auto)
         dst = os.path.join(od, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
+        for old in (dst, dst + '.CONFLICT', dst + '.UNVERIFIED'):
+            if os.path.exists(old):
+                os.remove(old)
         if conf:
             with open(dst + '.CONFLICT', 'w', encoding='utf-8', newline='') as f:
                 f.write(''.join(out))
