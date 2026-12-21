@@ -129,15 +129,22 @@ python3 remaining_diff.py check_r2.csv
 Expected: `dependencies: PRD1 has tables UAT lacks (still to add)` = only the HELD tables;
 `PRD1_ONLY` = 5 (2 `trd` services kept out because they are in USLRR + the 3 TSYS services).
 
-### 7d. Collect only the files that changed in this round
+### 7c-2. Split the 'still to add' number into rename-only vs really missing (read-only)
 
 ```
-mkdir upload_r2
-cd repo_r2
-for f in $(find . -name '*.json'); do cmp -s "$f" "../repo_final/$f" || { mkdir -p "../upload_r2/$(dirname $f)"; cp "$f" "../upload_r2/$f"; }; done
-cd ..
-find upload_r2 -name '*.json' | sort
+python3 remaining_real.py check_r2.csv
 ```
+RENAME-ONLY = PRD1 uses a different NAME for a table UAT already has (EBBS_DF_.. vs EBBS_.., RLS_, HOGAN_ ...): nothing is missing, Zilesh decides naming.
+REAL = table exists only in PRD1 (should be just the held ones).
+
+### 7d. Collect only the files that changed in this round (run from test_mayank, NOT inside repo_r2)
+
+```
+pwd
+python3 collect_changed.py repo_r2 repo_final upload_r2
+```
+`pwd` must end with `/test_mayank`. The script never writes outside `upload_r2` and handles file names with spaces.
+(Do NOT use the old `for f in $(find ...)` loop: it breaks on names with spaces and writes to `../upload_r2` if you are in the wrong folder.)
 Download `upload_r2` with WinSCP (Binary) and upload each file to the same folder name under
 `ansible/project_files/non_prod_dags/` on the PR branch (see section 6).
 
