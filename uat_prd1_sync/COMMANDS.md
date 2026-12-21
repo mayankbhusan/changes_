@@ -231,3 +231,51 @@ Expected: `MERGED OK` for both and `ALL OK`; for sub_ldgr `merged` services = `m
    ("Take source version" = your branch, which now already contains main's change + ours) -> complete/resolve.
    If the options look different from this, STOP and send a screenshot.
 4. Check on the Files tab: `prty_intg` contains `SCRCRD-CMT_BPSI-SCORECARD` plus our 5 added tables; `sub_ldgr` contains `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` plus our new services. Overview must show no merge conflicts.
+
+## 9. ADO has NO "resolve conflicts" button -> clean NEW branch + NEW PR from current main (21 Dec)
+Why this is safe: the new branch is made from today's `catalyst/main`, so it can have no conflicts. `merge3.py --all` compares EVERY file we changed against today's main:
+files main did not touch are copied as they are; files main also changed are merged and verified; anything unsafe is listed and NOT copied.
+Old PR #18097663 is abandoned afterwards (history stays, it just is not merged).
+
+### 9a. Download today's main (ADO web UI, laptop)
+1. ADO -> Repos -> Files -> branch `catalyst/main` -> go to folder `ansible/project_files/non_prod_dags`.
+2. Click `...` on that folder -> Download as Zip. (If you only see "Download" for the whole repo, use that and tell me.)
+3. WinSCP (Binary): upload the zip to `test_mayank/`. Do not rename it, example below uses `main_zip.zip`; change the name if yours differs.
+
+### 9b. Unzip on the server (no unzip needed, Python does it)
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+ls -l *.zip
+python3 -m zipfile -e main_zip.zip main_all
+ls main_all
+```
+`ls main_all` must show a folder (probably `non_prod_dags`) or the `dag_config...` folders directly. Both are fine, the tool finds them.
+
+### 9c. Run the all-files merge (copy the NEW merge3.py from GitHub to the server first, overwrite the old one)
+```
+python3 merge3.py repo_dags repo_r2 main_all upload_new --all --auto
+```
+`upload_new` must NOT exist yet (the tool refuses a non-empty folder). Read the SUMMARY at the end:
+- `MINE_ONLY`, `NEW_FILE`, `MERGED` = files copied to `upload_new` (ready to upload). Expected total about 54 (the 54 files of round 2); `MERGED` should list `prty_intg` and `sub_ldgr` (and maybe more, if others changed main meanwhile).
+- `ALREADY_ON_MAIN` = main already has exactly our version, nothing to upload for it.
+- Anything under `CONFLICT`, `FAILED`, `ERROR`, `DELETED_ON_MAIN`, `ADDED_IN_BOTH` = NOT copied. The last line then says `FILES NEEDING ATTENTION`. STOP and send me the screenshot. Do not upload until it says `ALL OK`.
+
+### 9d. Check JSON of everything to upload
+```
+find upload_new -name "*.json" | while IFS= read -r f; do python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f" || echo "BAD $f"; done
+find upload_new -name "*.json" | wc -l
+```
+No `BAD` line, and the count equals the number printed in `FILES READY TO UPLOAD`.
+
+### 9e. Create the new branch (ADO web UI)
+Repos -> Branches -> New branch -> Name: `feature/18097663_DAG_SYNC_V2` -> Based on: `catalyst/main` -> Create.
+
+### 9f. Upload folder by folder to the NEW branch
+WinSCP (Binary): download `test_mayank/upload_new/` to the laptop. Then for each folder in it (`dag_config`, `dag_config_monthly`, `dag_config_USLRR`, `dag_config_kedw`):
+ADO -> Files -> branch `feature/18097663_DAG_SYNC_V2` -> `ansible/project_files/non_prod_dags/<folder>/product/` -> `...` -> Upload file(s) -> select all files from the same folder on the laptop -> Commit.
+Same as round 2 (4 uploads). Files with the same name replace the old ones.
+
+### 9g. Raise the new PR
+Pull requests -> New pull request -> source `feature/18097663_DAG_SYNC_V2` -> target `catalyst/main` -> title `DAG_SYNC_BETWEEN_UAT_PRD1` -> link work item 18097663 -> add reviewers `ADO-51282-Engineer-review`, `Rajan Gunasekaran`, and Zilesh -> Create.
+Overview must show NO merge conflicts. Files tab: check `prty_intg` has `SCRCRD-CMT_BPSI-SCORECARD` + our 5 tables, and `sub_ldgr` has `SUB_LDGR-EBBS-FPSLPL_EGLEX_AE` + our new services.
+Then abandon old PR #18097663 (Overview -> `...` -> Abandon) and add a comment in the new PR: "Replaces #18097663 (conflicts with main)".

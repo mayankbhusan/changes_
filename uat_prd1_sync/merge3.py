@@ -9,7 +9,11 @@ into one file that has THEIR change AND YOUR change. Text-level merge (formattin
 then the result is parsed as JSON and every service / table is re-checked against the 3 inputs.
 
 Usage:
-  python3 merge3.py <base_dir> <mine_dir> <theirs_dir> <out_dir> <relpath> [<relpath> ...] [--auto-deps]
+  python3 merge3.py <base_dir> <mine_dir> <theirs_dir> <out_dir> <relpath> [<relpath> ...] [--auto]
+  python3 merge3.py <base_dir> <mine_dir> <theirs_dir> <out_dir> --all [--auto]
+      --all = do it for EVERY file your folder changed vs base; <out_dir> (must be new/empty) then holds exactly
+      the files to upload to a NEW branch made from the current target branch. Files main did not touch are copied
+      from MINE, files main also changed are merged+verified, anything unsafe is listed and NOT copied.
 
   relpath example: dag_config/product/sub_ldgr_dependency_config.json
   (the same relative path must exist under all three dirs)
@@ -208,65 +212,139 @@ def count(base, other):
     return r, a
 
 
+def process(rel, bd, md, td, od, auto):
+    """Merge one file. Returns MERGED / THEIRS_UNCHANGED / MINE_UNCHANGED / CONFLICT / FAILED / ERROR."""
+    print('== ' + rel)
+    try:
+        (bt, bl), (mt, ml), (tt, tl) = [read(os.path.join(d, rel)) for d in (bd, md, td)]
+    except (IOError, OSError, UnicodeDecodeError) as ex:
+        print('  CANNOT READ:', ex)
+        return 'ERROR'
+    print('  base->mine : -%d +%d lines (the PR diff for this file should show about the same)' % count(bl, ml))
+    print('  base->theirs: -%d +%d lines (what changed on the target branch)' % count(bl, tl))
+    if tl == bl:
+        print('  THEIRS UNCHANGED - target did not change this file, so it is not the conflict. Nothing written.')
+        return 'THEIRS_UNCHANGED'
+    if ml == bl:
+        print('  MINE UNCHANGED - take theirs as is. Nothing written.')
+        return 'MINE_UNCHANGED'
+    out, conf = merge_lines(bl, ml, tl, auto)
+    dst = os.path.join(od, rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    for old in (dst, dst + '.CONFLICT', dst + '.UNVERIFIED'):
+        if os.path.exists(old):
+            os.remove(old)
+    if conf:
+        with open(dst + '.CONFLICT', 'w', encoding='utf-8', newline='') as f:
+            f.write(''.join(out))
+        print('  CONFLICTS %d  -> %s.CONFLICT (do NOT upload)' % (len(conf), dst))
+        for n, c in enumerate(conf[:12], 1):
+            show_conflict(n, c, out)
+        if len(conf) > 12:
+            print('  ... %d more conflicts not shown (if this is many, the BASE file is probably not the right one)' % (len(conf) - 12))
+        return 'CONFLICT'
+    text = ''.join(out)
+    try:
+        prob = verify(json.loads(bt), json.loads(mt), json.loads(tt), json.loads(text))
+    except ValueError as ex:
+        prob = ['merged text is not valid JSON: %s' % ex]
+    if prob:
+        with open(dst + '.UNVERIFIED', 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        print('  VERIFY FAILED (%d problems) -> %s.UNVERIFIED (do NOT upload)' % (len(prob), dst))
+        for x in prob[:25]:
+            print('    ' + x)
+        return 'FAILED'
+    with open(dst, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    mm, tj = json.loads(text), json.loads(tt)
+    print('  MERGED OK -> %s   (services: base %d, mine %d, theirs %d, merged %d)' % (
+        dst, sum(len(v) for v in json.loads(bt).values()), sum(len(v) for v in json.loads(mt).values()),
+        sum(len(v) for v in tj.values()), sum(len(v) for v in mm.values())))
+    return 'MERGED'
+
+
+def find_root(d):
+    for root, dirs, _ in os.walk(d):
+        if any(x.startswith('dag_config') for x in dirs):
+            return root
+        if root[len(d):].count(os.sep) >= 4:
+            dirs[:] = []
+    return d
+
+
+def rd(path):
+    if not os.path.isfile(path):
+        return None
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def all_mode(bd, md, td, od, auto):
+    """Every file that YOUR folder changed vs BASE, compared with the current target branch."""
+    root = find_root(td)
+    if root != td:
+        print('theirs folder: using %s' % root)
+        td = root
+    if os.path.exists(od) and os.listdir(od):
+        sys.exit('%s already exists and is not empty - choose a new name' % od)
+    rels = []
+    for r, _, files in os.walk(md):
+        for fn in sorted(files):
+            if fn.endswith('.json'):
+                rels.append(os.path.relpath(os.path.join(r, fn), md))
+    rels.sort()
+    res = {}
+    for rel in rels:
+        M, B, T = rd(os.path.join(md, rel)), rd(os.path.join(bd, rel)), rd(os.path.join(td, rel))
+        if B is not None and M == B:
+            continue
+        dst = os.path.join(od, rel)
+        if T is None and B is not None:
+            res.setdefault('DELETED_ON_MAIN', []).append(rel)
+            print('!! %s exists in base but NOT on main (deleted there?) - NOT copied, tell me' % rel)
+        elif T is None or (B is not None and T == B):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as f:
+                f.write(M)
+            res.setdefault('MINE_ONLY' if T is not None else 'NEW_FILE', []).append(rel)
+        elif T == M:
+            res.setdefault('ALREADY_ON_MAIN', []).append(rel)
+        elif B is None:
+            res.setdefault('ADDED_IN_BOTH', []).append(rel)
+            print('!! %s is new in your folder AND on main with different content - NOT copied, tell me' % rel)
+        else:
+            res.setdefault(process(rel, bd, md, td, od, auto), []).append(rel)
+    print()
+    print('==== SUMMARY (files your folder changed vs base: %d)' % sum(len(v) for v in res.values()))
+    for k in ('MINE_ONLY', 'NEW_FILE', 'MERGED', 'ALREADY_ON_MAIN', 'CONFLICT', 'FAILED', 'ERROR', 'DELETED_ON_MAIN', 'ADDED_IN_BOTH'):
+        if k in res:
+            print('%-16s %3d' % (k, len(res[k])))
+    for rel in res.get('MERGED', []):
+        print('  main ALSO changed, merged: ' + rel)
+    for k in ('ALREADY_ON_MAIN', 'CONFLICT', 'FAILED', 'ERROR'):
+        for rel in res.get(k, []):
+            print('  %s: %s' % (k, rel))
+    bad = sum(len(res.get(k, [])) for k in ('CONFLICT', 'FAILED', 'ERROR', 'DELETED_ON_MAIN', 'ADDED_IN_BOTH'))
+    n = sum(len(res.get(k, [])) for k in ('MINE_ONLY', 'NEW_FILE', 'MERGED'))
+    print('FILES READY TO UPLOAD in %s: %d' % (od, n))
+    print('ALL OK' if not bad else 'FILES NEEDING ATTENTION: %d (do NOT upload until they are sorted out)' % bad)
+    sys.exit(2 if bad else 0)
+
+
 def main():
-    args = [x for x in sys.argv[1:] if x not in ('--auto', '--auto-deps')]
+    args = [x for x in sys.argv[1:] if x not in ('--auto', '--auto-deps', '--all')]
     auto = '--auto' in sys.argv or '--auto-deps' in sys.argv
-    if len(args) < 5:
+    if len(args) < 4 or (len(args) < 5 and '--all' not in sys.argv):
         print(__doc__)
         sys.exit(1)
     bd, md, td, od = args[:4]
+    if '--all' in sys.argv:
+        all_mode(bd, md, td, od, auto)
     bad = 0
     for rel in args[4:]:
-        print('== ' + rel)
-        try:
-            (bt, bl), (mt, ml), (tt, tl) = [read(os.path.join(d, rel)) for d in (bd, md, td)]
-        except (IOError, OSError, UnicodeDecodeError) as ex:
-            print('  CANNOT READ:', ex)
+        if process(rel, bd, md, td, od, auto) in ('ERROR', 'CONFLICT', 'FAILED'):
             bad += 1
-            continue
-        print('  base->mine : -%d +%d lines (the PR diff for this file should show about the same)' % count(bl, ml))
-        print('  base->theirs: -%d +%d lines (what changed on the target branch)' % count(bl, tl))
-        if tl == bl:
-            print('  THEIRS UNCHANGED - target did not change this file, so it is not the conflict. Nothing written.')
-            continue
-        if ml == bl:
-            print('  MINE UNCHANGED - take theirs as is. Nothing written.')
-            continue
-        out, conf = merge_lines(bl, ml, tl, auto)
-        dst = os.path.join(od, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        for old in (dst, dst + '.CONFLICT', dst + '.UNVERIFIED'):
-            if os.path.exists(old):
-                os.remove(old)
-        if conf:
-            with open(dst + '.CONFLICT', 'w', encoding='utf-8', newline='') as f:
-                f.write(''.join(out))
-            print('  CONFLICTS %d  -> %s.CONFLICT (do NOT upload)' % (len(conf), dst))
-            for n, c in enumerate(conf[:12], 1):
-                show_conflict(n, c, out)
-            if len(conf) > 12:
-                print('  ... %d more conflicts not shown (if this is many, the BASE file is probably not the right one)' % (len(conf) - 12))
-            bad += 1
-            continue
-        text = ''.join(out)
-        try:
-            prob = verify(json.loads(bt), json.loads(mt), json.loads(tt), json.loads(text))
-        except ValueError as ex:
-            prob = ['merged text is not valid JSON: %s' % ex]
-        if prob:
-            with open(dst + '.UNVERIFIED', 'w', encoding='utf-8', newline='') as f:
-                f.write(text)
-            print('  VERIFY FAILED (%d problems) -> %s.UNVERIFIED (do NOT upload)' % (len(prob), dst))
-            for x in prob[:25]:
-                print('    ' + x)
-            bad += 1
-            continue
-        with open(dst, 'w', encoding='utf-8', newline='') as f:
-            f.write(text)
-        mm, mt_ = json.loads(text), json.loads(tt)
-        print('  MERGED OK -> %s   (services: base %d, mine %d, theirs %d, merged %d)' % (
-            dst, sum(len(v) for v in json.loads(bt).values()), sum(len(v) for v in json.loads(mt).values()),
-            sum(len(v) for v in mt_.values()), sum(len(v) for v in mm.values())))
     print('ALL OK' if not bad else 'FILES NEEDING ATTENTION: %d' % bad)
     sys.exit(2 if bad else 0)
 
