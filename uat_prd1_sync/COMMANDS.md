@@ -395,3 +395,22 @@ for f in acct pe_bal trd; do a=$(diff repo_dags/dag_config/product/${f}_dependen
 4. In the new commit page (PR -> Commits -> top commit) check the 7 files are listed, and `acct_dependency_config.json` shows about +1267 -39 (the reverse of the bad commit).
 5. PR Files tab, Ctrl+F5: scrcrd must be -4 +4 (no red lines at the bottom), subl_pebal_coa_recon -6 +6; acct/pe_bal/trd must match the numbers printed in step 1.
 6. Also check the USLRR folder in the PR: the 4 files there (acct, pe_bal, sub_ldgr, trd) must contain `_USLRR` services (they must stay as they are).
+
+## B. Show Zilesh every open difference (one Excel-readable file per decision) - 21 Dec
+Uses `check_r2.csv` (the last compare of our final tree against PRD1). Read-only; writes only the new folder `zilesh_report`.
+1. Copy `zilesh_report.py` from GitHub to the server (`test_mayank`).
+2. Server:
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+python3 zilesh_report.py check_r2.csv zilesh_report
+ls -l zilesh_report
+cat zilesh_report/0_summary.txt
+```
+Expected counts: file 1 = 3 rows (the held PRD1 mistakes), file 2 = 483 service rows (719 tables), file 3 = 23 rows, file 4 = 1 row (ecl_prvsn_rtl run_on_days 26 vs 01).
+3. WinSCP (Binary): download the folder `zilesh_report` to the laptop. Open the 4 `.csv` files in Excel (columns: file, service, UAT value, PRD1 value).
+4. Send them to Zilesh (Teams/email attachment) together with the PR link. Do NOT put these files in GitHub (they contain office table and service names).
+What each file answers for Zilesh:
+- `1_held_PRD1_tables.csv` - PRD1 tables with no UAT equivalent (the 3 known PRD1 mistakes): add them or not?
+- `2_rename_only.csv` - UAT table name next to PRD1 table name: should UAT adopt the PRD1 names?
+- `3_partition_details.csv` - which partition_details value is right (the `note` column flags GB/MY mistakes in UAT)?
+- `4_other_fields.csv` - monthly `run_on_days`: 26 (UAT) or 01 (PRD1)?
