@@ -767,3 +767,10 @@ Run ONE command on the server (folder test_mayank) and send me the screen:
 
 Expected: about 5 short lines (`{`, `"VOL": {`, closing braces). Do NOT change anything in the PR until I reply.
 Still to check in PR Files: USLRR prty_rtng -0 +4, daily sub_ldgr -79 +111, KEDW actvt_lmt -0 +15, then the Overview tab.
+
+### C11-INGESTION-CHECK (22 Dec 16:45) - is the `Ingestion_KEDW_...` table (monthly ecl_expsr, -1 +1) really in PRD1?
+Run ONE command in test_mayank and send me the screen. It prints, for each tree (PRD1, UAT, original repo copy), every `Ingestion_KEDW...` name found in ecl_expsr:
+
+    grep -rno --include='ecl_expsr_dependency_config.json' 'Ingestion_KEDW[A-Za-z0-9_]*' airflow_home_prd1 airflow_home_uat repo_dags
+
+How to read it: if airflow_home_prd1 lines show the name -> it is a PRD1 value (correct, nothing to do). If only airflow_home_uat / repo_dags show it and PRD1 does not -> do NOT change the PR yet, send me the screen.
