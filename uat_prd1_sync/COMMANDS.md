@@ -422,3 +422,91 @@ What each file answers for Zilesh:
 3. Show 3 rows from `2b_rename_needs_decision.csv`. Ask: keep UAT names or move to PRD1 names?
 4. Ask about the held row `PRTY_RTNG-EBBS-MASTCRG_EGLEX_NP` (has EGLEX but is a known PRD1 mistake): keep or skip?
 Note his 3 answers; then the apply script is written.
+
+---
+
+## C. Round 3 - Zilesh's 22 Dec points (KEDW/MONTHLY, 2a+2b names, MASTCRG_DE to USLRR, sub_ldgr check)
+
+Zilesh's decisions (Teams, 22 Dec):
+1. KEDW service also in MONTHLY -> remove it from MONTHLY. (Same for USLRR service also in DAILY -> remove from DAILY.)
+2. Rename files 2a and 2b: copy the PRD1 table names straight into UAT.
+3. `PRTY_RTNG-EBBS-MASTCRG_DE` must be added to the USLRR dag.
+4. DAILY `sub_ldgr`: are the services we removed present in USLRR or any other dag?
+
+Copy these from GitHub `uat_prd1_sync/` to the server folder `test_mayank` (overwrite if they exist): `r3_check.py`, `apply_renames.py`, `diff_counts.py`.
+(`remove_services.py`, `add_services.py`, `collect_changed.py`, `zilesh_report.py`, `dag_diff.py` are already there.)
+
+### C1. Build `repo_r3` = what the PR holds today (new folder, must not exist)
+```
+cd /CTRLFW/FDP/dev/ingestion/scripts/test_mayank
+cp -r repo_r2 repo_r3
+cp -r upload_final/. repo_r3/
+python3 collect_changed.py repo_r3 repo_r2 chk_r3_vs_r2
+```
+Expected: exactly `4 file(s) copied` (the 4 merged daily files: prty_intg, sub_ldgr, scrcrd, subl_pebal_coa_recon). Any other number = STOP, send screenshot.
+
+### C2. Read-only check (answers points 1, 4 and looks up point 3). Send me the screenshot of this output.
+```
+python3 r3_check.py repo_r3 airflow_home_prd1 repo_dags r3_report PRTY_RTNG-EBBS-MASTCRG_DE
+ls r3_report
+```
+How to read it:
+- `KEDW also in MONTHLY: N -> remove from MONTHLY: a | HOLD: b` - `a` are removed in C3; `b` are services PRD1 itself keeps in MONTHLY = Zilesh must decide (file `r3_report/hold_kedw_monthly.csv`).
+- Same for `USLRR also in DAILY` (removed from DAILY in C3, hold file `hold_uslrr_daily.csv`).
+- `DAILY sub_ldgr` block = answer to point 4. `NOT ANYWHERE in UAT` must be 0. File for Zilesh: `r3_report/sub_ldgr_removed.csv` (service, where it is in UAT now, where PRD1 has it).
+- The last block ends with an `ACTION:` line for MASTCRG_DE. Use the matching branch in C4.
+
+### C3. Remove the overlaps (skip a line if its csv has 0 rows)
+```
+cp -r repo_r3 repo_r3b
+python3 remove_services.py repo_r3b r3_report/rm_monthly.csv out_r3_rm_monthly
+[ -d out_r3_rm_monthly ] && cp -r out_r3_rm_monthly/. repo_r3b/
+python3 remove_services.py repo_r3b r3_report/rm_daily.csv out_r3_rm_daily
+[ -d out_r3_rm_daily ] && cp -r out_r3_rm_daily/. repo_r3b/
+```
+Wanted: only `OK` lines and `FILES NEEDING CHECK: 0` both times. `CHECK ... would leave product empty` = send screenshot (PRD1 keeps that product empty, then PRD1 file is copied instead, see section 4).
+
+### C4. Add MASTCRG_DE to USLRR - use ONLY the branch that matches the ACTION line of C2
+- `ACTION: ADD ...`
+```
+python3 add_services.py repo_r3b airflow_home_prd1 out_r3_add r3_report/add_PRTY_RTNG-EBBS-MASTCRG_DE.txt
+cp -r out_r3_add/. repo_r3b/
+```
+  Wanted: `OK ... +1 services json_equal=True removed_lines=0 trailing_spaces=0` and `FILES NEEDING CHECK: 0`.
+- `ACTION: COPY FILE ...` (UAT has no USLRR prty_rtng file at all)
+```
+cp airflow_home_prd1/dag_config_USLRR/product/prty_rtng_dependency_config.json repo_r3b/dag_config_USLRR/product/
+```
+- `ACTION: NONE` = already there, nothing to do. `ACTION: STOP` = send screenshot.
+
+### C5. Copy the PRD1 table names (2a + 2b) into UAT
+```
+python3 apply_renames.py repo_r3b zilesh_report2/2a_rename_KEEP_PRD1.csv zilesh_report2/2b_rename_needs_decision.csv out_r3_ren
+cp -r out_r3_ren/. repo_r3b/
+```
+Wanted: every file line `OK ... json_equal=True -N +N`, `FILES NEEDING CHECK: 0`.
+`services skipped (not in file)` > 0 is fine: those services were removed in C3 (list in `renames_skipped.csv`).
+Safe to run twice (second run says `nothing to change`).
+
+### C6. Verify against PRD1 (read-only, new output names)
+```
+python3 dag_diff.py repo_r3b airflow_home_prd1 > check_r3.csv
+python3 zilesh_report.py check_r3.csv zilesh_report3
+cat zilesh_report3/0_summary.txt
+python3 r3_check.py repo_r3b airflow_home_prd1 repo_dags r3_report_after PRTY_RTNG-EBBS-MASTCRG_DE
+```
+Expected: `2a` = 0 and `2b` = 0 table pairs; held rows 3 (or fewer); `3_partition_details` 23 (open for Zilesh);
+in the second check `remove from MONTHLY: 0`, `remove from DAILY: 0` and `ACTION: NONE`.
+
+### C7. Collect only what changed in round 3 and check it
+```
+python3 collect_changed.py repo_r3b repo_r3 upload_r3
+find upload_r3 -name '*.json' | while read f; do python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null || echo "BAD $f"; done; echo "checked: $(find upload_r3 -name '*.json' | wc -l)"
+python3 diff_counts.py upload_r3 repo_dags main_latest main_few
+```
+Wanted: no `BAD` line. `diff_counts` prints the `-removed +added` numbers the PR Files tab must show for each file.
+
+### C8. Upload to the PR branch `feature/18097663_DAG_SYNC_V2` (ADO web UI)
+1. Safety check first: ADO -> Repos -> Commits -> branch `catalyst/main` -> any commit after 21 Dec 17:00 that touched `ansible/project_files/non_prod_dags`? If yes, and it touched a file that is in `upload_r3`, STOP and send me the file name (uploading would overwrite main's change).
+2. WinSCP (Binary): download the folder `upload_r3`. In ADO open `ansible/project_files/non_prod_dags/<folder>/product/` on the branch -> `...` -> Upload file(s) -> select ALL files of the same folder name from `upload_r3` -> Commit. Once per folder that exists in `upload_r3`.
+3. Open the PR -> Files. Each changed file must show the same `-x +y` as `diff_counts` printed. A different number = STOP, send screenshot.
