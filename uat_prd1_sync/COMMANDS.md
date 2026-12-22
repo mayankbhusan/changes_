@@ -701,3 +701,42 @@ Send me the screenshots of 5, 6 and 7. Then C8-STEPS below.
 `catalyst/main` Commits: the newest commit is Fri 18 Dec 1:42 pm (merged PR 3789185). Nothing new since 21 Dec 17:00.
 Files main changed after our base: revn_ebbs, sub_ldgr, rm_lmt, prty_intg, scrcrd, subl_pebal_coa_recon. None of them is among the 14 missing files; `sub_ldgr` (daily) and `subl_pebal_coa_recon` are in `upload_r3all` but already contain main's changes (merged, compared against `main_latest` / `main_few`).
 -> Uploading `upload_r3all` cannot overwrite a change of main. Continue with C7B-STEPS 1-7 (if not done yet), then C8-STEPS 2-4.
+
+### C7B-RESULT (22 Dec 16:25): `upload_r3all` is ready - 14 listed, 30 files, `checked: 30`, no BAD line
+Numbers the PR Files tab must show after the upload (from `diff_counts`; "main" = compared with the downloaded main file):
+
+| Folder | File (`..._dependency_config.json`) | PR must show |
+|---|---|---|
+| dag_config (18) | acct_bal | -22 +30 |
+| | acct_cltrl_rltd | -2 +6 |
+| | acct | -51 +51 |
+| | acct_lmt_rltd | -53 +157 |
+| | acct_prvsn_rltd | -1 +5 |
+| | acct_spl | -2 +2 |
+| | actvt_lmt | -38 +66 |
+| | exchng_rt | -4 +0 |
+| | ldgr_bal | -88 +92 |
+| | prty | -38 +74 |
+| | prty_rtng | -12 +12 |
+| | prty_spl | -2 +2 |
+| | prty_sts_dtl | -0 +4 |
+| | prvsn | -47 +79 |
+| | src_ldgr | -179 +191 |
+| | sub_ldgr (main) | -79 +111 |
+| | sub_ldgr_trd_rltd | -0 +4 |
+| | subl_pebal_coa_recon (main) | -8 +8 |
+| dag_config_USLRR (3) | actvt_lmt | -1 +5 |
+| | exchng_rt | -2 +6 |
+| | prty_rtng | -0 +4 |
+| dag_config_kedw (4) | actvt_lmt | -0 +15 |
+| | prty | -0 +5 |
+| | prvsn | -1 +11 |
+| | vol | -1 +31 |
+| dag_config_monthly (5) | acct_cltrl_rltd | -25 +1 |
+| | actvt_lmt | -15 +0 |
+| | prty | -5 +0 |
+| | prvsn | -10 +1 |
+| | vol | -33 +4 |
+
+Note: daily `exchng_rt` -4 +0 and USLRR `exchng_rt` -2 +6 belong together (the service moved from DAILY to USLRR, no overlap).
+Next: C8-STEPS 2, 3 and 4 (download `upload_r3all` with WinSCP, upload folder by folder, check the PR numbers above).
