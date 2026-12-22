@@ -641,3 +641,58 @@ grep MISSING pr_coverage.txt || echo "none missing"
 ```
 `MISSING_IN_PR` = a changed file that is neither in the PR nor in `upload_r3` -> STOP and send the screenshot.
 Then C8 (upload all 16 files of `upload_r3`).
+
+### C7-CHECK-RESULT (22 Dec 16:19): FOUND A GAP - the PR is missing 14 files (this is why Zilesh's points 1 and 3 came up)
+`chk_all_vs_base` = 73 files differ from the original repo copy. Groups: `SAME_AS_PR` 43, `UPDATED_AGAIN` 11, `NEW_TO_PR` 5, `MISSING_IN_PR` 14 (43 + 11 = the 54 files in the PR; 11 + 5 = the 16 of `upload_r3`).
+The 14 MISSING files are changes from round 1 that the new PR never got (the new branch only received the 54 files of round 2):
+- KEDW (4): actvt_lmt, prty, prvsn, vol  -> services added to KEDW are in the PR only for 2 of 6 KEDW files
+- MONTHLY (5): acct_cltrl_rltd, actvt_lmt, prty, prvsn, vol  -> the matching removals from MONTHLY are not in the PR (= Zilesh's point 1)
+- DAILY (3): exchng_rt, prty_sts_dtl, sub_ldgr_trd_rltd
+- USLRR (2): actvt_lmt, prty_rtng  -> `prty_rtng` holds `PRTY_RTNG-EBBS-MASTCRG_DE` (= Zilesh's point 3)
+So the repo tree was right, but the PR did not contain these files. FIX = upload these 14 together with the 16 of round 3 = 30 files.
+After the upload the PR must show 73 changed files: daily 44, monthly 16, USLRR 7, KEDW 6.
+DO NOT send the earlier Teams reply for points 1 and 3 ("0 overlaps, nothing to remove" / "already in USLRR"). Use the corrected reply at the end of C7B.
+
+### C7B-STEPS (ONE line at a time) - build `upload_r3all` = the 16 files + the 14 missing files
+1. List the 14:
+```
+grep MISSING_IN_PR pr_coverage.txt | cut -d' ' -f2 > missing14.txt
+```
+2. Must print `14 missing14.txt`:
+```
+wc -l missing14.txt
+```
+3. Start from the 16 of round 3 (new folder, must not exist):
+```
+cp -r upload_r3 upload_r3all
+```
+4. Add the 14 (copied from `repo_r3b`):
+```
+while read f; do mkdir -p "upload_r3all/$(dirname "$f")"; cp "repo_r3b/$f" "upload_r3all/$f"; done < missing14.txt
+```
+5. Must print `30`:
+```
+find upload_r3all -name '*.json' | wc -l
+```
+6. Valid JSON (no `BAD`, `checked: 30`):
+```
+find upload_r3all -name '*.json' | while read f; do python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null || echo "BAD $f"; done; echo "checked: $(find upload_r3all -name '*.json' | wc -l)"
+```
+7. The numbers the PR must show for each of the 30 files:
+```
+python3 diff_counts.py upload_r3all repo_dags main_latest main_few
+```
+Send me the screenshots of 5, 6 and 7. Then C8-STEPS below.
+
+### C8-STEPS (replaces C8) - upload the 30 files of `upload_r3all` to the PR branch `feature/18097663_DAG_SYNC_V2`
+1. Safety check: ADO -> Repos -> Commits -> branch `catalyst/main` -> any commit after 21 Dec 17:00 that touched `ansible/project_files/non_prod_dags`? If one touched a file that is in `upload_r3all`, STOP and send me the file name.
+2. WinSCP (Binary): download the folder `upload_r3all` to the laptop.
+3. ADO -> branch `feature/18097663_DAG_SYNC_V2` -> `ansible/project_files/non_prod_dags/<folder>/product/` -> `...` -> Upload file(s) -> select ALL files of the same folder name from `upload_r3all` -> Commit. Do the folders ONE AT A TIME and check the file count of each:
+   - `dag_config` = 18 files
+   - `dag_config_monthly` = 5 files
+   - `dag_config_USLRR` = 3 files
+   - `dag_config_kedw` = 4 files
+4. Open the PR -> Files: the PR must show 73 changed files, and each file the same `-x +y` as `diff_counts` printed in C7B step 7. Send me the screenshots.
+
+### Corrected Teams reply to Zilesh (send AFTER the upload in C8, not before)
+"Zilesh, thanks for the review comments. 1) The services moved to KEDW were removed from monthly in my working copy, but the monthly files were missing from the PR (only part of my changes were uploaded). I have now uploaded them: 5 monthly files and 4 KEDW files. UAT now has 0 services that are in both KEDW and monthly. 2) PRTY_RTNG-EBBS-MASTCRG_DE is added in USLRR prty_rtng (it was also missing from the PR; uploaded now). USLRR and daily have 0 overlaps. 3) Daily sub_ldgr: 5 services were removed vs the original; all 5 are in USLRR sub_ldgr, none are missing. 4) 2a and 2b: the PRD1 table names are now copied into UAT (483 services, 16 files). The PR now has 73 changed files. Please re-review."
