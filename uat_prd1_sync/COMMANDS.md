@@ -552,3 +552,26 @@ If Zilesh says `MASTCRG_DE` is still missing, the deployed UAT folder may differ
 `python3 r3_check.py airflow_home_uat airflow_home_prd1 repo_dags r3_report_uat PRTY_RTNG-EBBS-MASTCRG_DE`
 
 Lesson (22 Dec): two commands pasted together became one broken line (`chk_r3_vs_r2python3 ...`). Paste each command on its own and wait for it to finish.
+
+### C5-RESULT (22 Dec 16:10): renames applied OK -> now run C6-STEPS (one line at a time)
+`apply_renames.py` result: 16 files OK, 483 services, 720 tables renamed, services skipped 0, FILES NEEDING CHECK 0.
+
+### C6-STEPS (replaces C6; paste ONE line, press Enter, wait for it to finish, then the next)
+1. Bring the renamed files into `repo_r3b`:
+```
+cp -r out_r3_ren/. repo_r3b/
+```
+2. Compare with PRD1 (read-only):
+```
+python3 dag_diff.py repo_r3b airflow_home_prd1 > check_r3.csv
+```
+3. Rebuild the report for Zilesh (new folder name, must not exist):
+```
+python3 zilesh_report.py check_r3.csv zilesh_report3
+```
+4. Show the counts - send the screenshot of this one:
+```
+cat zilesh_report3/0_summary.txt
+```
+Expected: `2a` 0 pairs, `2b` 0 pairs, `1_held` 3 rows, `3_partition_details` 23 rows, `4_other_fields` 1 row.
+If yes: go to C7 (collect `upload_r3`) and C8 (upload to the PR branch).
