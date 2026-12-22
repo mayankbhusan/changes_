@@ -594,6 +594,50 @@ find upload_r3 -name '*.json' | while read f; do python3 -c 'import json,sys; js
 ```
 python3 diff_counts.py upload_r3 repo_dags main_latest main_few
 ```
-For the 13 files that are NEW to the PR the numbers must equal the rename output: acct_bal -20 +20, acct_lmt_rltd -47 +47, actvt_lmt -24 +24, prty -21 +21, prty_rtng -7 +7, prvsn -32 +32, acct_cltrl_rltd -1 +1, acct_prvsn_rltd -1 +1, acct_spl -2 +2, ldgr_bal -88 +88, prty_spl -2 +2, src_ldgr -177 +177, USLRR exchng_rt -2 +2.
+(CORRECTION 22 Dec: the rename-only numbers listed below are NOT what the PR will show. `diff_counts` is cumulative against the original repo copy - it also contains the earlier rounds' changes. Use the table in C7-RESULT instead.)
+Old (wrong) note: for the 13 files that are NEW to the PR the numbers must equal the rename output: acct_bal -20 +20, acct_lmt_rltd -47 +47, actvt_lmt -24 +24, prty -21 +21, prty_rtng -7 +7, prvsn -32 +32, acct_cltrl_rltd -1 +1, acct_prvsn_rltd -1 +1, acct_spl -2 +2, ldgr_bal -88 +88, prty_spl -2 +2, src_ldgr -177 +177, USLRR exchng_rt -2 +2.
 3 files are already in the PR (acct, sub_ldgr, subl_pebal): their numbers are the old PR numbers plus this round's (acct -31 +31 more; sub_ldgr -25 +25 more; subl_pebal -3 +3 more).
 Send me the screenshot of lines 1 and 3 before you upload (C8).
+
+### C7-RESULT (22 Dec 16:15): 16 files copied, all valid JSON (`checked: 16`, no BAD line)
+`diff_counts` numbers = what the PR Files tab must show for each file AFTER the upload (cumulative: earlier rounds + renames; the last two are against main):
+
+| File (all in `dag_config/product` unless noted) | PR must show |
+|---|---|
+| acct_bal | -22 +30 |
+| acct_cltrl_rltd | -2 +6 |
+| acct | -51 +51 |
+| acct_lmt_rltd | -53 +157 |
+| acct_prvsn_rltd | -1 +5 |
+| acct_spl | -2 +2 |
+| actvt_lmt | -38 +66 |
+| ldgr_bal | -88 +92 |
+| prty | -38 +74 |
+| prty_rtng | -12 +12 |
+| prty_spl | -2 +2 |
+| prvsn | -47 +79 |
+| src_ldgr | -179 +191 |
+| sub_ldgr (vs main) | -79 +111 |
+| subl_pebal_coa_recon (vs main) | -8 +8 |
+| `dag_config_USLRR/product/exchng_rt` | -2 +6 |
+
+### C7-CHECK (22 Dec): is every changed file covered by the PR? (read-only, ONE line at a time)
+Some of the 16 files differ from the original by more than the renames (earlier rounds), so first prove that no changed file is left out of the PR.
+1. All files that differ from the original repo copy (new folder, must not exist):
+```
+python3 collect_changed.py repo_r3b repo_dags chk_all_vs_base
+```
+2. Sort each into a group (PR = `upload_final`, this round = `upload_r3`):
+```
+(cd chk_all_vs_base && find . -name '*.json' | sed 's#^\./##' | sort) | while read f; do if [ -f "upload_r3/$f" ] && [ -f "upload_final/$f" ]; then echo "UPDATED_AGAIN $f"; elif [ -f "upload_r3/$f" ]; then echo "NEW_TO_PR $f"; elif [ -f "upload_final/$f" ]; then echo "SAME_AS_PR $f"; else echo "MISSING_IN_PR $f"; fi; done > pr_coverage.txt
+```
+3. Counts per group:
+```
+cut -d' ' -f1 pr_coverage.txt | sort | uniq -c
+```
+4. Must print `none missing`:
+```
+grep MISSING pr_coverage.txt || echo "none missing"
+```
+`MISSING_IN_PR` = a changed file that is neither in the PR nor in `upload_r3` -> STOP and send the screenshot.
+Then C8 (upload all 16 files of `upload_r3`).
