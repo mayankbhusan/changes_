@@ -510,3 +510,21 @@ Wanted: no `BAD` line. `diff_counts` prints the `-removed +added` numbers the PR
 1. Safety check first: ADO -> Repos -> Commits -> branch `catalyst/main` -> any commit after 21 Dec 17:00 that touched `ansible/project_files/non_prod_dags`? If yes, and it touched a file that is in `upload_r3`, STOP and send me the file name (uploading would overwrite main's change).
 2. WinSCP (Binary): download the folder `upload_r3`. In ADO open `ansible/project_files/non_prod_dags/<folder>/product/` on the branch -> `...` -> Upload file(s) -> select ALL files of the same folder name from `upload_r3` -> Commit. Once per folder that exists in `upload_r3`.
 3. Open the PR -> Files. Each changed file must show the same `-x +y` as `diff_counts` printed. A different number = STOP, send screenshot.
+
+### C-RESULT (22 Dec 15:50): C1 and C2 ran
+- C1: `4 file(s) copied` (prty_intg, scrcrd, sub_ldgr, subl_pebal_coa_recon) - correct.
+- Point 1: KEDW also in MONTHLY = 0, USLRR also in DAILY = 0 -> nothing to remove. C3 is NOT needed.
+- Point 4: DAILY sub_ldgr: 5 services removed vs original; all 5 are in UAT USLRR; NOT ANYWHERE = 0; PRD1 daily sub_ldgr has none of them. File for Zilesh: `r3_report/sub_ldgr_removed.csv`.
+- Point 3: `PRTY_RTNG-EBBS-MASTCRG_DE` is already in UAT USLRR `prty_rtng` with the same dependencies and partition_details as PRD1 (ACTION: NONE). C4 is NOT needed.
+- Only the renames (point 2) are left. Run each line below ONE AT A TIME (paste, Enter, wait):
+```
+cp -r repo_r3 repo_r3b
+```
+```
+python3 apply_renames.py repo_r3b zilesh_report2/2a_rename_KEEP_PRD1.csv zilesh_report2/2b_rename_needs_decision.csv out_r3_ren
+```
+```
+cp -r out_r3_ren/. repo_r3b/
+```
+Wanted: every file line `OK ... json_equal=True -N +N` and `FILES NEEDING CHECK: 0`. Then C6, C7, C8.
+- Optional check (is it in the DEPLOYED UAT folder too?): `python3 r3_check.py airflow_home_uat airflow_home_prd1 repo_dags r3_report_uat PRTY_RTNG-EBBS-MASTCRG_DE`
