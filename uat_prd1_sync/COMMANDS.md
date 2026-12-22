@@ -575,3 +575,25 @@ cat zilesh_report3/0_summary.txt
 ```
 Expected: `2a` 0 pairs, `2b` 0 pairs, `1_held` 3 rows, `3_partition_details` 23 rows, `4_other_fields` 1 row.
 If yes: go to C7 (collect `upload_r3`) and C8 (upload to the PR branch).
+
+### C6-RESULT (22 Dec 16:14): verified - renames done
+`zilesh_report3/0_summary.txt`: 2a = 0, 2b = 0 (all renames now match PRD1), held 3, partition_details 23, other fields 1. As expected.
+The 3 held rows, the 23 partition differences and the 1 `run_on_days` row are the only open items for Zilesh.
+
+### C7-STEPS (replaces C7; ONE line at a time, wait for each)
+1. Collect what changed in round 3 (new folder, must not exist):
+```
+python3 collect_changed.py repo_r3b repo_r3 upload_r3
+```
+Expected: `16 file(s) copied to upload_r3` (15 in `dag_config/product`, 1 in `dag_config_USLRR/product`).
+2. Check every file is valid JSON (no `BAD` line, `checked: 16`):
+```
+find upload_r3 -name '*.json' | while read f; do python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null || echo "BAD $f"; done; echo "checked: $(find upload_r3 -name '*.json' | wc -l)"
+```
+3. Numbers the PR Files tab must show later:
+```
+python3 diff_counts.py upload_r3 repo_dags main_latest main_few
+```
+For the 13 files that are NEW to the PR the numbers must equal the rename output: acct_bal -20 +20, acct_lmt_rltd -47 +47, actvt_lmt -24 +24, prty -21 +21, prty_rtng -7 +7, prvsn -32 +32, acct_cltrl_rltd -1 +1, acct_prvsn_rltd -1 +1, acct_spl -2 +2, ldgr_bal -88 +88, prty_spl -2 +2, src_ldgr -177 +177, USLRR exchng_rt -2 +2.
+3 files are already in the PR (acct, sub_ldgr, subl_pebal): their numbers are the old PR numbers plus this round's (acct -31 +31 more; sub_ldgr -25 +25 more; subl_pebal -3 +3 more).
+Send me the screenshot of lines 1 and 3 before you upload (C8).
