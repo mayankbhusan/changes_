@@ -758,3 +758,12 @@ PR Files tab now lists: KEDW 6, MONTHLY 16, USLRR 7, DAILY 44 = 73 changed files
 5. Send Zilesh the corrected Teams reply (end of C7B section above) with the PR link.
 6. After the PR is approved and merged: deploy to UAT, then re-run the compare tool (`dag_diff.py`) as the final check.
 Still open for Zilesh (not in this PR): the 3 held PRD1 rows, the 23 `partition_details` differences, `ecl_prvsn_rtl` `run_on_days` (26 vs 01), the 3 TSYS services (January).
+
+### C10-VOL-CHECK (22 Dec 16:40) - monthly vol shows -30 +1 in PR (expected -33 +4)
+PR checked so far: monthly acct_cltrl_rltd -25 +1 OK; USLRR exchng_rt -2 +6 OK; daily exchng_rt -4 OK; monthly vol -30 +1 DIFFERS (all 6 services removed, file left as empty VOL block).
+Run ONE command on the server (folder test_mayank) and send me the screen:
+
+    find upload_r3all -name 'vol_dependency_config.json' -path '*monthly*' -exec cat -A {} \;
+
+Expected: about 5 short lines (`{`, `"VOL": {`, closing braces). Do NOT change anything in the PR until I reply.
+Still to check in PR Files: USLRR prty_rtng -0 +4, daily sub_ldgr -79 +111, KEDW actvt_lmt -0 +15, then the Overview tab.
