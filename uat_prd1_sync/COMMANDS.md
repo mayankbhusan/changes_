@@ -740,3 +740,21 @@ Numbers the PR Files tab must show after the upload (from `diff_counts`; "main" 
 
 Note: daily `exchng_rt` -4 +0 and USLRR `exchng_rt` -2 +6 belong together (the service moved from DAILY to USLRR, no overlap).
 Next: C8-STEPS 2, 3 and 4 (download `upload_r3all` with WinSCP, upload folder by folder, check the PR numbers above).
+
+### C8-RESULT (22 Dec 16:34): upload done - the PR file tree is complete
+PR Files tab now lists: KEDW 6, MONTHLY 16, USLRR 7, DAILY 44 = 73 changed files (as planned). Numbers seen so far: KEDW `vol` -1 +31 (expected -1 +31), KEDW `acct_cltrl_rltd` -1 +26 and KEDW `acct` -3 +8 (already in the PR before, unchanged this round).
+
+### C9-STEPS (22 Dec) - finish the PR (browser only, no server commands)
+1. Check 6 more diffs in PR -> Files (click the file, read `-x +y` in the header). All must match:
+   - `dag_config_monthly/product/acct_cltrl_rltd` -25 +1
+   - `dag_config_monthly/product/vol` -33 +4
+   - `dag_config_USLRR/product/prty_rtng` -0 +4
+   - `dag_config/product/exchng_rt` -4 +0
+   - `dag_config/product/sub_ldgr` -79 +111
+   - `dag_config_kedw/product/actvt_lmt` -0 +15
+2. PR -> Overview: it must say `No merge conflicts`; look at the build status (Maven pipeline) - wait until it is green.
+3. Reviewers (Overview -> Reviewers -> `+`): `ADO-51282-Engineer-review` (required), Rajan Gunasekaran, Zilesh Narendra Bagade.
+4. Abandon the OLD PR #18097663 / !3774735: open it -> `...` -> Abandon, comment: `Replaces PR 3797121 (old PR had merge conflicts with main)`.
+5. Send Zilesh the corrected Teams reply (end of C7B section above) with the PR link.
+6. After the PR is approved and merged: deploy to UAT, then re-run the compare tool (`dag_diff.py`) as the final check.
+Still open for Zilesh (not in this PR): the 3 held PRD1 rows, the 23 `partition_details` differences, `ecl_prvsn_rtl` `run_on_days` (26 vs 01), the 3 TSYS services (January).
