@@ -528,3 +528,27 @@ cp -r out_r3_ren/. repo_r3b/
 ```
 Wanted: every file line `OK ... json_equal=True -N +N` and `FILES NEEDING CHECK: 0`. Then C6, C7, C8.
 - Optional check (is it in the DEPLOYED UAT folder too?): `python3 r3_check.py airflow_home_uat airflow_home_prd1 repo_dags r3_report_uat PRTY_RTNG-EBBS-MASTCRG_DE`
+
+### C-SUMMARY (22 Dec) - answers to Zilesh's 4 points
+
+| Zilesh's point | Result |
+|---|---|
+| 1. KEDW services also in MONTHLY (and USLRR also in DAILY) | 0 found in both. Nothing to remove. C3 not needed. |
+| 2. Rename files 2a and 2b | Copy the PRD1 table names into UAT: `apply_renames.py` (steps below). |
+| 3. `PRTY_RTNG-EBBS-MASTCRG_DE` in USLRR | Already in UAT USLRR `prty_rtng`, same dependencies and partition_details as PRD1. C4 not needed. |
+| 4. Daily `sub_ldgr` removed services | 5 removed vs the original. All 5 are in UAT USLRR, none missing anywhere, PRD1 daily `sub_ldgr` has none of them. File: `r3_report/sub_ldgr_removed.csv`. |
+
+Reply to Zilesh (Teams):
+"Checked on UAT: 1) No KEDW service is in monthly, and no USLRR service is in daily. 0 overlaps, nothing to remove. 2) Daily sub_ldgr: 5 services were removed vs the original. All 5 are present in USLRR sub_ldgr, none are missing, and PRD1 daily sub_ldgr doesn't have them. 3) PRTY_RTNG-EBBS-MASTCRG_DE is already in UAT USLRR prty_rtng, same values as PRD1. 4) I'm applying the PRD1 table names from 2a and 2b now."
+(If he wants proof for point 2, send him `r3_report/sub_ldgr_removed.csv`.)
+
+Renames - run ONE line at a time (paste, Enter, wait):
+1. `cp -r repo_r3 repo_r3b`
+2. `python3 apply_renames.py repo_r3b zilesh_report2/2a_rename_KEEP_PRD1.csv zilesh_report2/2b_rename_needs_decision.csv out_r3_ren`
+3. Only if step 2 ends with `FILES NEEDING CHECK: 0`: `cp -r out_r3_ren/. repo_r3b/`
+Send the screenshot of step 2, then continue with C6, C7, C8.
+
+If Zilesh says `MASTCRG_DE` is still missing, the deployed UAT folder may differ from the repo. Check:
+`python3 r3_check.py airflow_home_uat airflow_home_prd1 repo_dags r3_report_uat PRTY_RTNG-EBBS-MASTCRG_DE`
+
+Lesson (22 Dec): two commands pasted together became one broken line (`chk_r3_vs_r2python3 ...`). Paste each command on its own and wait for it to finish.
