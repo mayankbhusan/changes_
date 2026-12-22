@@ -696,3 +696,8 @@ Send me the screenshots of 5, 6 and 7. Then C8-STEPS below.
 
 ### Corrected Teams reply to Zilesh (send AFTER the upload in C8, not before)
 "Zilesh, thanks for the review comments. 1) The services moved to KEDW were removed from monthly in my working copy, but the monthly files were missing from the PR (only part of my changes were uploaded). I have now uploaded them: 5 monthly files and 4 KEDW files. UAT now has 0 services that are in both KEDW and monthly. 2) PRTY_RTNG-EBBS-MASTCRG_DE is added in USLRR prty_rtng (it was also missing from the PR; uploaded now). USLRR and daily have 0 overlaps. 3) Daily sub_ldgr: 5 services were removed vs the original; all 5 are in USLRR sub_ldgr, none are missing. 4) 2a and 2b: the PRD1 table names are now copied into UAT (483 services, 16 files). The PR now has 73 changed files. Please re-review."
+
+### C8-STEP1-RESULT (22 Dec 16:22): main safety check passed
+`catalyst/main` Commits: the newest commit is Fri 18 Dec 1:42 pm (merged PR 3789185). Nothing new since 21 Dec 17:00.
+Files main changed after our base: revn_ebbs, sub_ldgr, rm_lmt, prty_intg, scrcrd, subl_pebal_coa_recon. None of them is among the 14 missing files; `sub_ldgr` (daily) and `subl_pebal_coa_recon` are in `upload_r3all` but already contain main's changes (merged, compared against `main_latest` / `main_few`).
+-> Uploading `upload_r3all` cannot overwrite a change of main. Continue with C7B-STEPS 1-7 (if not done yet), then C8-STEPS 2-4.
