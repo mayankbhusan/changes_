@@ -4,6 +4,12 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: check the two names in PRD1 (read-only, run on the PRD1 server)
+
+```bash
+cd /CTRL*/FDP/prd1/tools/executables/airflow_home && grep -rnE "CMT_CLIENT_FIN|VALENVION_DELTA_TEMP" dag_config*/ | cut -c1-220
+```
+
 ## Now: daily DAG invalid tokens (read-only check)
 
 Run both from the `dags` folder, then photograph the whole output.
