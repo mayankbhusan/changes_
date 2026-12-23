@@ -96,3 +96,11 @@ PR description:
 > Moved the MinIO retention cleanup block above the NAS to MinIO push. No logic change.
 > Tested on dev with a local fake NAS and fake mc: cleanup ran first, the old object was deleted
 > and the new file was uploaded. Not tested against real MinIO or quota.
+
+## Step 6: Final check on the PR
+
+Commit diff verified: 1 file, -37 +38, cleanup block moved above the push block.
+
+- PR target is the main branch you branched from.
+- PR Files tab shows 1 changed file only. If it shows more, do not create it.
+- Add your reviewer.
