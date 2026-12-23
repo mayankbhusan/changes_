@@ -26,6 +26,21 @@ cp minio_push.sh.new minio_push.sh
 bash -n minio_push.sh && echo "Syntax OK"
 ```
 
+## Step 3b: Find the non-prod values (read-only)
+
+```bash
+grep -nE 'prd|prod|LOG_FILE=|MAILTO=|CC=' minio_push.sh
+find <your FDP dev folder> -maxdepth 3 -name mc -type f 2>/dev/null
+```
+
+Then, with the `mc` path printed above (keys are filtered out of the output):
+
+```bash
+<mc path> alias list | grep -viE 'key|token'
+```
+
+If there is no non-prod MinIO alias, stop. Do not test against production.
+
 ## Step 4: Make a non-prod test copy
 
 The script in the test folder still has production values. Do not run `minio_push.sh` directly.
