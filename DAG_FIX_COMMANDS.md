@@ -4,6 +4,15 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: daily DAG invalid tokens (read-only check)
+
+Run both from the DEV `airflow_home` folder, then photograph the whole output.
+
+```bash
+grep -n "airflow_home/dag_config" dags/fdp_products_dag_DEV_SYNC_TEST.py
+grep -rnE "CMT_CLIENT_FIN|VALENVION_DELTA_TEMP" ../../../../uat/tools_v2/executables/airflow_home/dag_config dag_config_uat_sync_daily | cut -c1-220
+```
+
 ## Now: USLRR IndexError at line 1581 (path change only)
 
 Cause: `source`, `tp`, `country`, `ack_type` are added to each row only if the table id is found in `parent_metadata.csv` (line 369). A table missing from that file keeps only 3 values.
