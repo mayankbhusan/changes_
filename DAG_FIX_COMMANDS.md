@@ -4,18 +4,24 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
-## Now: USLRR "Invalid dependency token" error
+## Now: USLRR line 213 reads ingestion config from prd1
 
-Do not copy the ingestion file to DEV. Start in the UAT `dag_config/ingestion` folder and paste all of this; nothing to edit:
+In Notepad++, on line 213 of the USLRR test DAG, change only the path. Keep the indent and the `):` at the end.
+
+- `prd1` becomes `uat`
+- `tools` becomes `tools_v2`
+
+Upload, then check from the DEV `dags` folder (expect one line, containing `uat/tools_v2`):
 
 ```bash
-grep -c "EBBS_LN_EBBS_LN_ACCOUNTMISC" ebbs_ingestion_config.csv
-cd ../../../../../../dev/tools_v2/executables/airflow_home/dags
-pwd
-grep -n "ingestion" *SYNC_TEST_USLRR.py
+grep -n "ingestion_config.csv" *SYNC_TEST_USLRR.py
 ```
 
-Send a screenshot of the output.
+Run the same check for the other two test DAGs:
+
+```bash
+grep -n "ingestion_config.csv" *SYNC_TEST.py *SYNC_TEST_KEDW.py
+```
 
 ## Step 1: UAT ingestion paths
 
