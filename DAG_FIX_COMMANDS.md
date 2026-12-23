@@ -30,17 +30,44 @@ with open(os.environ['FILE'], newline='', errors='replace') as f:
 PY
 ```
 
-## Step 2: KEDW - fix that row
+## Step 2: KEDW - fix a COPY and point the test DAG at it
+
+The original belongs to another account, so leave it unchanged. Run after Step 1 (it uses `$FILE`).
+
+Make the fixed copy:
 
 ```bash
-cp "$FILE" "$FILE.bak_$(date +%Y%m%d_%H%M)"
-vi "+1648" "$FILE"     # use the line number from Step 1
+export OUT="$(realpath "$(ls -d ../*sync_kedw)")/parent_metadata_fixed.csv"
+python3 - <<'PY'
+import os, re
+with open(os.environ['FILE'], encoding='latin-1', newline='') as f:
+    lines = f.read().split('\n')
+out = []
+for no, line in enumerate(lines, 1):
+    if line.count('|') > 37:
+        eol = '\r\n' if line.endswith('\r') else '\n'
+        line, k = re.subn(r'daily(?=\d+(_[A-Z]+)?\|)', 'daily' + eol, line)
+        print('line', no, 'splits made', k)
+    out.append(line)
+with open(os.environ['OUT'], 'w', encoding='latin-1', newline='') as f:
+    f.write('\n'.join(out))
+bad = [n for n, l in enumerate('\n'.join(out).split('\n'), 1) if l.count('|') > 37]
+print('bad lines left:', bad)
+PY
+chmod 640 "$OUT"
 ```
 
-- Two records on one line: put the line break back.
-- Delimiter inside a value: wrap the value in double quotes.
+It must end with `bad lines left: []`. Then point the KEDW test DAG at the copy:
 
-Run Step 1 again until no bad rows are listed, then refresh Airflow.
+```bash
+K=$(ls *SYNC_TEST_KEDW.py | head -1)
+cp "$K" "/tmp/$K.bak"
+P="os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '$(basename "$(dirname "$OUT")")', 'parent_metadata_fixed.csv')"
+sed -i -E "s|^( *)(parent_metadata\|csv_file_path) *=.*|\1\2 = $P|" "$K"
+grep -nE "^ *(parent_metadata|csv_file_path) *=" "$K"
+```
+
+Refresh Airflow. Tell the owner of the original file about the two broken lines.
 
 ## Step 3: USLRR - point the config file to DEV
 
