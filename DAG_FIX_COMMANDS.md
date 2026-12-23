@@ -4,6 +4,13 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Message for Zilesh
+
+> Daily sync DAG on DEV has two dependency issues:
+>
+> 1. PR config has `CMT_CLIENT_FIN` (PRD1 spelling), but UAT uses `CM_CLIENT_FIN` (table ID 6182). OK to use the UAT name?
+> 2. `VALENVION_DELTA_TEMP` (in `trd_valutn` config) is not defined in UAT, and I found no definition in the PRD1 copy on DEV. Should sourcing add it, or should we remove the dependency?
+
 ## Now: which CMT name does UAT's product config use? (read-only, from the UAT ingestion folder)
 
 ```bash
