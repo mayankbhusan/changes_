@@ -7,7 +7,7 @@ Dependency configs stay on your PR copies in the DEV sync folders. Only ingestio
 ## Now: create the monthly test DAG
 
 1. In ADO, on the same branch you used for the daily test DAG, download `ansible/project_files/dags/fdp_products_dag_me.py`.
-2. Rename it to `fdp_products_dag_DEV_SYNC_TEST_MONTHLY.py`.
+2. Rename it to `fdp_products_dag_me_DEV_SYNC_TEST.py`.
 3. Confirm it is the monthly DAG (search the file for `dag_config_monthly`). If it is not there, stop.
 4. Change only these:
 
@@ -31,7 +31,7 @@ Line 173 (confirmed monthly; note `tools` becomes `tools_v2`), keep the indentat
 6. Run this and photograph the output:
 
 ```bash
-cd /CTRL*/FDP/dev/tools_v2/executables/airflow_home/dags && grep -nE "^env|DAG_ID|dag_id *=|dag_config|parent_metadata" fdp_products_dag_DEV_SYNC_TEST_MONTHLY.py; ls ../dag_config_uat_sync_monthly/product
+cd /CTRL*/FDP/dev/tools_v2/executables/airflow_home/dags && grep -nE "^env|DAG_ID|dag_id *=|dag_config|parent_metadata" fdp_products_dag_me_DEV_SYNC_TEST.py; ls ../dag_config_uat_sync_monthly/product
 ```
 
 ## Now: KEDW ParserError (path changes only)
