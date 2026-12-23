@@ -1,6 +1,13 @@
 # Fix the DEV sync-test DAGs
 
-Run every step from your DEV Airflow `dags` folder (`cd` there first).
+## Step 0: go to the `dags` folder
+
+You are in `airflow_home`, so run:
+
+```bash
+cd dags
+pwd          # must end with /airflow_home/dags
+```
 
 ## Step 1: KEDW - find the bad row ("Expected N fields, saw M")
 
@@ -54,10 +61,11 @@ grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" "$F"
 
 ## Step 4: USLRR - point the daily configs to your sync folder
 
-Set `DAILY_FOLDER` to the daily sync folder name (the one next to your USLRR sync folder):
+This picks up the daily sync folder automatically:
 
 ```bash
-DAILY_FOLDER=your_daily_sync_folder
+DAILY_FOLDER=$(basename "$(ls -d ../*sync_daily)")
+echo "$DAILY_FOLDER"
 F=$(ls *SYNC_TEST_USLRR.py)
 sed -i "s|^DAILY_DEP_CFG_GLOB *=.*|DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '$DAILY_FOLDER', 'product', '*_dependency_config.json')|" "$F"
 grep -n "^DAILY_DEP" "$F"
