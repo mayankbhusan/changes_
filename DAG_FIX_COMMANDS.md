@@ -46,7 +46,7 @@ Then refresh Airflow and keep the test DAGs paused.
 
 ## Step 4: list KEDW tables missing from the UAT ingestion config
 
-Read-only; no DAG change. Run from `<AF>`. `ING` is the UAT KEDW ingestion folder:
+Read-only; no DAG change. Run from the DEV `airflow_home` folder. Replace `<FDP>` first. `ING` is the UAT KEDW ingestion folder:
 
 ```bash
 export ING=<FDP>/uat/tools_v2/executables/airflow_home/dag_config_kedw/ingestion
