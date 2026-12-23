@@ -4,6 +4,12 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: monthly DAG invalid task id (read-only check)
+
+```bash
+cd /CTRL*/FDP && grep -n "SPLICE_ALL_SPLICE_WATERFALL" uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*.csv prd1/tools/executables/airflow_home/dag_config_monthly/ingestion/*.csv
+```
+
 ## Now: monthly DAG, what is left
 
 1. Line 173 (keep indentation):
