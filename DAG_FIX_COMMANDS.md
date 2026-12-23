@@ -2,26 +2,20 @@
 
 `<AF>` = the full path of your DEV Airflow home (the folder that contains `dags`).
 
-## Step 0: can this DEV server see UAT paths?
+| What | Comes from |
+|---|---|
+| Dependency configs (daily, USLRR, KEDW) | your PR branch, in the sync folders |
+| Ingestion config and `parent_metadata.csv` | UAT |
+
+## Step 1: find the UAT ingestion files
 
 ```bash
 ls -ld /CTRLFW/FDP/uat*
+find /CTRLFW/FDP/uat* \( -name '*ingestion_config.csv' -o -name 'parent_metadata.csv' \) 2>/dev/null
 ```
 
-- "No such file or directory": DAGs here cannot point to UAT; use Step 1.
-- Listed: you can point to it, but it shows UAT as deployed now, without your unmerged PR changes.
-
-## Step 1: copy the UAT files to DEV
-
-Take them from UAT (or your UAT sync branch), not from PRD1. Put them in the sync folders:
-
-| Files | DEV folder |
-|---|---|
-| Daily `*_dependency_config.json` | `<AF>/dag_config_uat_sync_daily/product/` |
-| USLRR `*_dependency_config.json` | `<AF>/dag_config_uat_sync_USLRR/product/` |
-| KEDW `*_dependency_config.json` | `<AF>/dag_config_uat_sync_kedw/product/` |
-| `*ingestion_config.csv` | `ingestion/` inside the same sync folder |
-| `parent_metadata.csv` | `<AF>/dag_config_uat_sync_kedw/ingestion/` |
+- Files listed: use those full paths in the DAG.
+- Nothing listed: copy those files from the UAT server into `<AF>/dag_config_uat_sync_kedw/ingestion/` (replace the PR or DEV copies there) and point to that folder.
 
 ## Step 2: check the path lines in each test DAG
 
@@ -33,14 +27,14 @@ grep -nE "^ *(env|BASE_DAG_ID|NEW_DAG_ID|[A-Z_]*GLOB|_dag_config_path|csv_file_p
 ## Step 3: correct only those lines (in Notepad++, then upload)
 
 - `env = 'dev'`, and each test DAG has its own DAG ID.
-- Dependency config and ingestion config paths point to the matching sync folder above.
+- Dependency config paths point to the sync folders; ingestion config paths point to the UAT files from Step 1.
 - `_dag_config_path` points to `<AF>/airflow_dag_config.json`.
 - No `/prd/` paths are left.
 
 KEDW lines ~149 and ~535, as plain paths:
 
 ```python
-csv_file_path = '<AF>/dag_config_uat_sync_kedw/ingestion/parent_metadata.csv'
+csv_file_path = '<full path of the UAT parent_metadata.csv>'
 ```
 
 ```python
@@ -49,14 +43,15 @@ csv_file_path = '<AF>/dag_config_uat_sync_kedw/ingestion/parent_metadata.csv'
 
 ## Step 4: list KEDW tables missing from the UAT ingestion config
 
-Read-only; no DAG change. Run from `<AF>`:
+Read-only; no DAG change. Run from `<AF>`. Set `ING` to the folder holding the UAT ingestion config:
 
 ```bash
+export ING=/folder/with/uat/ingestion_config
 python3 - <<'PY'
-import csv, glob, json, re
+import glob, json, os, re
 base = 'dag_config_uat_sync_kedw'
 have = set()
-for p in glob.glob(base + '/ingestion/*ingestion_config.csv'):
+for p in glob.glob(os.environ['ING'] + '/*ingestion_config.csv'):
     with open(p, encoding='latin-1') as f:
         for line in f:
             have.update(c.strip().strip('"') for c in re.split(r'[|,;\t]', line))
@@ -79,6 +74,8 @@ for p in files:
                 t = t.strip()
                 if re.fullmatch(r'KEDW[A-Z]*_[A-Z0-9_]+', t) and t not in have:
                     missing.add(t)
+if not have:
+    raise SystemExit('No ingestion config found in ' + os.environ['ING'])
 print('dependency files read:', len(files), '| ingestion values:', len(have))
 print('missing:', len(missing))
 print('\n'.join(sorted(missing)))
