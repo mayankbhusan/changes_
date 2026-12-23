@@ -57,39 +57,54 @@ PY
 chmod 640 "$OUT"
 ```
 
-It must end with `bad lines left: []`. Then point the KEDW test DAG at the copy:
+It must end with `bad lines left: []`.
 
-```bash
-K=$(ls *SYNC_TEST_KEDW.py | head -1)
-cp "$K" "/tmp/$K.bak"
-P="os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '$(basename "$(dirname "$OUT")")', 'parent_metadata_fixed.csv')"
-sed -i -E "s|^( *)(parent_metadata\|csv_file_path) *=.*|\1\2 = $P|" "$K"
-grep -nE "^ *(parent_metadata|csv_file_path) *=" "$K"
+### Step 2b: point the KEDW test DAG at the copy (edit in your editor)
+
+The `dags` folder is read-only for the shell login, so do not use `sed`. Open the KEDW test DAG in Notepad++, make these two edits, and upload it the usual way.
+
+Line ~149 (`csv_file_path = ...`, no indent):
+
+```python
+csv_file_path = next(__import__('glob').iglob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '*sync_kedw', 'parent_metadata_fixed.csv')))
 ```
 
-Refresh Airflow. Tell the owner of the original file about the two broken lines.
+Line ~534 (`parent_metadata = ...`, keep the 4-space indent):
 
-## Step 3: USLRR - point the config file to DEV
+```python
+    parent_metadata = csv_file_path
+```
+
+Check the server copy, then refresh Airflow:
 
 ```bash
-F=$(ls *SYNC_TEST_USLRR.py)
-cp "$F" "/tmp/$F.bak"
-sed -i "s|^_dag_config_path *=.*|_dag_config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'airflow_dag_config.json')|" "$F"
-sed -i "s|^env *= *'prd'|env = 'dev'|" "$F"
-sed -i "s|^BASE_DAG_ID *=.*|BASE_DAG_ID = 'fdp_products_dag_USLRR_synctest_' + env|" "$F"
-grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" "$F"
+grep -nE "^ *(parent_metadata|csv_file_path) *=" *SYNC_TEST_KEDW.py
+```
+
+Tell the owner of the original file about the two broken lines.
+
+## Step 3: USLRR - point the config file to DEV (edit in your editor)
+
+In the USLRR test DAG, replace these three lines, then upload:
+
+```python
+env = 'dev'
+BASE_DAG_ID = 'fdp_products_dag_USLRR_synctest_' + env
+_dag_config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'airflow_dag_config.json')
 ```
 
 ## Step 4: USLRR - point the daily configs to your sync folder
 
-This picks up the daily sync folder automatically:
+In the same file, replace the `DAILY_DEP_CFG_GLOB = ...` line:
+
+```python
+DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '*sync_daily', 'product', '*_dependency_config.json')
+```
+
+Check the server copy:
 
 ```bash
-DAILY_FOLDER=$(basename "$(ls -d ../*sync_daily)")
-echo "$DAILY_FOLDER"
-F=$(ls *SYNC_TEST_USLRR.py)
-sed -i "s|^DAILY_DEP_CFG_GLOB *=.*|DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '$DAILY_FOLDER', 'product', '*_dependency_config.json')|" "$F"
-grep -n "^DAILY_DEP" "$F"
+grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" *SYNC_TEST_USLRR.py
 ```
 
 Keep the test DAGs paused.
