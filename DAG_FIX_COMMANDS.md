@@ -21,6 +21,12 @@ Dependency configs stay on your PR copies in the DEV sync folders. Only ingestio
 
 Keep each file-name pattern at the end of the paths as it is.
 
+Line 173 (confirmed monthly; note `tools` becomes `tools_v2`), keep the indentation:
+
+```python
+'/CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*ingestion_config.csv'):
+```
+
 5. Upload to the DEV `dags` folder. Do not upload a `schedule_` file, and keep the DAG paused.
 6. Run this and photograph the output:
 
