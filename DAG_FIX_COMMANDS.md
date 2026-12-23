@@ -4,6 +4,15 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: USLRR IndexError at line 1581 (path change only)
+
+Cause: `source`, `tp`, `country`, `ack_type` are added to each row only if the table id is found in `parent_metadata.csv` (line 369). A table missing from that file keeps only 3 values.
+
+In `fdp_products_dag_DEV_SYNC_TEST_USLRR.py`, on **line 369** and **line 1926**, replace `' + env + '` with `uat` (keep the quotes around the whole path as one string). Save, upload, refresh Airflow.
+
+- Same IndexError again: that table is missing from UAT `parent_metadata.csv`.
+- FileNotFoundError or PermissionError: the UAT file is not there or Airflow cannot read it.
+
 ## Now: USLRR line 213 reads ingestion config from prd1
 
 In Notepad++, on line 213 of the USLRR test DAG, change only the path. Keep the indent and the `):` at the end.
