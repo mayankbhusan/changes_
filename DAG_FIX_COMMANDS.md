@@ -23,6 +23,22 @@ Run the same check for the other two test DAGs:
 grep -n "ingestion_config.csv" *SYNC_TEST.py *SYNC_TEST_KEDW.py
 ```
 
+## Now: KEDW line 56 has the wrong UAT folder
+
+On line 56 of the KEDW test DAG, change only the folder name. Keep the indent and the `):` at the end.
+
+- `dag_config_uat_sync_kedw` becomes `dag_config_kedw`
+
+Leave line 38 as it is (dependency configs stay on the DEV sync folder).
+
+Upload, then check from the DEV `dags` folder:
+
+```bash
+grep -nE "ingestion_config.csv|_dependency_config.json" *SYNC_TEST_KEDW.py
+```
+
+Expect `uat/.../dag_config_kedw/ingestion` for ingestion and `dev/.../dag_config_uat_sync_kedw/product` for dependencies.
+
 ## Step 1: UAT ingestion paths
 
 | Test DAG | Ingestion config path |
