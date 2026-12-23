@@ -83,5 +83,16 @@ bash run_test.sh
 
 ## Step 5: Upload and raise the PR
 
-Upload `minio_push.sh` (not the test copy) to your feature branch in the web UI.
-Check that only one block moved, then raise the PR.
+1. In WinSCP, download `minio_push.sh` (NOT `minio_push_test.sh`) from your test folder.
+2. In the web UI, open your feature branch and the folder that holds `minio_push.sh`.
+3. Folder menu, Upload file(s), choose it, and commit to the same branch.
+   Commit message: `#<story id>: run MinIO retention cleanup before NAS to MinIO push`
+4. Open the commit diff. Only the cleanup block should move, plus one blank line.
+   If every line shows as changed, stop (line endings differ).
+5. Create a pull request into the main branch you branched from. Add your reviewer.
+
+PR description:
+
+> Moved the MinIO retention cleanup block above the NAS to MinIO push. No logic change.
+> Tested on dev with a local fake NAS and fake mc: cleanup ran first, the old object was deleted
+> and the new file was uploaded. Not tested against real MinIO or quota.
