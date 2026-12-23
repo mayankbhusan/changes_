@@ -1,103 +1,73 @@
-# DEV sync-test DAG fixes
+# Fix the DEV sync-test DAGs
 
-Set these once per shell:
+Run every step from your DEV Airflow `dags` folder (`cd` there first).
 
-```bash
-export AF_HOME=/path/to/dev/airflow_home     # your dev Airflow home
-cd "$AF_HOME/dags"
-export USLRR_DAG=your_uslrr_dag.py
-export KEDW_DAG=your_kedw_dag.py
-```
+## Step 1: KEDW - find the bad row ("Expected N fields, saw M")
 
-## 0. Option: run the DEV test DAGs on a copy of the PRD1 configs
-
-This tests the PRD1 baseline only, not the PR changes. PRD1 paths do not exist on the DEV server, so copy the files first (with approval).
+Find the data file the DAG reads:
 
 ```bash
-cd "$AF_HOME"
-mkdir -p prd1_copy/daily/product prd1_copy/uslrr/product prd1_copy/kedw/product prd1_copy/monthly/product prd1_copy/ingestion
-# put the PRD1 *_dependency_config.json files and the PRD1 ingestion table file in these folders
-find prd1_copy -type f | awk -F/ '{print $2}' | sort | uniq -c
+ls *SYNC_TEST_KEDW.py
+grep -nE "read_csv|read_table|\.csv" *SYNC_TEST_KEDW.py
 ```
 
-In each test DAG keep `env = 'dev'`, give it a unique DAG ID, and add near the top:
-
-```python
-_PRD1 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'prd1_copy')
-```
-
-Point the config globs at the copy (use the ones each DAG has):
-
-```python
-DAILY_DEP_CFG_GLOB = os.path.join(_PRD1, 'daily', 'product', '*_dependency_config.json')
-USLRR_DEP_CFG_GLOB = os.path.join(_PRD1, 'uslrr', 'product', '*_dependency_config.json')
-```
-
-Point the ingestion table `read_csv` at the file in `prd1_copy/ingestion`. Leave `_dag_config_path` on the DEV file.
-
-Check for hardcoded prd paths, and keep the DAGs paused (parse test only):
+Set `FILE` to that path, then list every bad row:
 
 ```bash
-grep -nE "/prd/|env *= *'prd'" dags/"$USLRR_DAG" dags/"$KEDW_DAG"
+export FILE=/path/from/above.csv
+python3 - <<'PY'
+import csv, os
+with open(os.environ['FILE'], newline='', errors='replace') as f:
+    head = f.readline()
+    d = max([',', '|', '\t', ';', '~'], key=head.count)
+    n = len(next(csv.reader([head], delimiter=d)))
+    print('delimiter', repr(d), 'columns', n)
+    r = csv.reader(f, delimiter=d)
+    for row in r:
+        if len(row) > n:
+            print('line', r.line_num + 1, 'fields', len(row), d.join(row)[:300])
+PY
 ```
 
-## 1. USLRR: "Missing DAG config file" (points to prd)
-
-Replace the `_dag_config_path = ...` line:
-
-```python
-_dag_config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'airflow_dag_config.json')
-```
-
-Replace the `DAILY_DEP_CFG_GLOB = ...` line (put your daily sync folder name in place of DAILY_SYNC_FOLDER):
-
-```python
-DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'DAILY_SYNC_FOLDER', 'product', '*_dependency_config.json')
-```
-
-Upload, then check the server copy:
-
-```bash
-grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" "$USLRR_DAG"
-```
-
-Keep the DAG paused until you confirm its DAG ID is unused and no task points at prd.
-
-## 2. KEDW: pandas ParserError (bad row in a data file)
-
-Find the file and delimiter:
-
-```bash
-grep -nE "read_csv|read_table|\.csv" "$KEDW_DAG"
-```
-
-Inspect the header and the bad row (change 1648 if the error names another line):
-
-```bash
-export FILE=/path/from/previous/command.csv
-sed -n '1p;1647,1649p' "$FILE" | cat -A
-```
-
-Back up before editing:
+## Step 2: KEDW - fix that row
 
 ```bash
 cp "$FILE" "$FILE.bak_$(date +%Y%m%d_%H%M)"
+vi "+1648" "$FILE"     # use the line number from Step 1
 ```
 
-- Two records on one line: restore the line break.
+- Two records on one line: put the line break back.
 - Delimiter inside a value: wrap the value in double quotes.
-- Row in another format: rewrite it to match the header.
-- Do not use `on_bad_lines='skip'`; it silently drops tables.
 
-## 3. KEDW: list all missing tables at once (temporary)
+Run Step 1 again until no bad rows are listed, then refresh Airflow.
 
-Above `def create_ing_tasks`:
+## Step 3: USLRR - point the config file to DEV
 
-```python
-_missing = set()
+```bash
+F=$(ls *SYNC_TEST_USLRR.py)
+cp "$F" "/tmp/$F.bak"
+sed -i "s|^_dag_config_path *=.*|_dag_config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'airflow_dag_config.json')|" "$F"
+sed -i "s|^env *= *'prd'|env = 'dev'|" "$F"
+sed -i "s|^BASE_DAG_ID *=.*|BASE_DAG_ID = 'fdp_products_dag_USLRR_synctest_' + env|" "$F"
+grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" "$F"
 ```
 
-Replace the `table_id = ingestion_table_name_to_id_dict[...]` line, same indentation:
+## Step 4: USLRR - point the daily configs to your sync folder
+
+Set `DAILY_FOLDER` to the daily sync folder name (the one next to your USLRR sync folder):
+
+```bash
+DAILY_FOLDER=your_daily_sync_folder
+F=$(ls *SYNC_TEST_USLRR.py)
+sed -i "s|^DAILY_DEP_CFG_GLOB *=.*|DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '$DAILY_FOLDER', 'product', '*_dependency_config.json')|" "$F"
+grep -n "^DAILY_DEP" "$F"
+```
+
+Keep the test DAGs paused.
+
+## If KEDW then shows KeyError (missing table)
+
+Above `def create_ing_tasks` add `_missing = set()`. Replace the `table_id = ...[ing_tab.strip()]` line with:
 
 ```python
 table_id = ingestion_table_name_to_id_dict.get(ing_tab.strip())
@@ -106,11 +76,9 @@ if table_id is None:
     continue
 ```
 
-Directly after the `create_ing_tasks()` call:
+After the `create_ing_tasks()` call add:
 
 ```python
 if _missing:
     raise RuntimeError("Missing tables: " + ", ".join(sorted(_missing)))
 ```
-
-Remove these lines once the names are fixed.
