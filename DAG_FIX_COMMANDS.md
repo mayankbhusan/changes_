@@ -4,6 +4,18 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: monthly SPLICE row (read-only check, then message)
+
+Lists every UAT monthly ingestion row with a comma in `table_id`, then looks up ID 5326 in UAT `parent_metadata.csv`:
+
+```bash
+cd /CTRL*/FDP/uat && awk -F'|' '$2 ~ /,/ {print FILENAME" line "FNR": "$1" | "$2}' tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*.csv; grep -nE "(^|\|)5326(\||$)" metadata_upload/ingestion_metadata/parent_metadata.csv | cut -c1-200
+```
+
+Message for Zilesh:
+
+> Monthly sync DAG on DEV is failing on a UAT data error. In `dag_config_monthly/ingestion/splice_ingestion_config.csv` line 16 (`SPLICE_ALL_SPLICE_WATERFALL`), `table_id` is `5321,22,23,24,25,26,27,28,29,30,31`. The PRD1 copy on DEV has `5326`. Can we correct UAT to `5326`?
+
 ## Now: monthly DAG invalid task id (read-only check)
 
 ```bash
