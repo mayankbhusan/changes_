@@ -2,6 +2,15 @@
 
 `<AF>` = the full path of your DEV Airflow home (the folder that contains `dags`).
 
+## Step 0: can this DEV server see UAT paths?
+
+```bash
+ls -ld /CTRLFW/FDP/uat*
+```
+
+- "No such file or directory": DAGs here cannot point to UAT; use Step 1.
+- Listed: you can point to it, but it shows UAT as deployed now, without your unmerged PR changes.
+
 ## Step 1: copy the UAT files to DEV
 
 Take them from UAT (or your UAT sync branch), not from PRD1. Put them in the sync folders:
