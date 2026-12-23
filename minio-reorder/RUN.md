@@ -72,6 +72,15 @@ bash run_test.sh
 
 Pass: "cleanup" is listed before "processing", and there are three PASS lines.
 
+## Step 4b: If it stopped on `LOG_DIR`
+
+Paste both lines in the same folder:
+
+```bash
+sed -i '/^for v in /i mkdir -p "$T/logs"; sed -i "s#^[[:space:]]*LOG_DIR=.*#LOG_DIR=\\"$T/logs\\"#" minio_push_test.sh' run_test.sh
+bash run_test.sh
+```
+
 ## Step 5: Upload and raise the PR
 
 Upload `minio_push.sh` (not the test copy) to your feature branch in the web UI.
