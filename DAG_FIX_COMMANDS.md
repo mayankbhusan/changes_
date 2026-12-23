@@ -1,128 +1,79 @@
-# Fix the DEV sync-test DAGs
+# DEV test of the UAT sync: change paths only, no logic changes
 
-## Step 0: go to the `dags` folder
+`<AF>` = the full path of your DEV Airflow home (the folder that contains `dags`).
 
-You are in `airflow_home`, so run:
+## Step 1: copy the UAT files to DEV
 
-```bash
-cd dags
-pwd          # must end with /airflow_home/dags
-```
+Take them from UAT (or your UAT sync branch), not from PRD1. Put them in the sync folders:
 
-## Step 1: KEDW - find the bad row ("Expected N fields, saw M")
+| Files | DEV folder |
+|---|---|
+| Daily `*_dependency_config.json` | `<AF>/dag_config_uat_sync_daily/product/` |
+| USLRR `*_dependency_config.json` | `<AF>/dag_config_uat_sync_USLRR/product/` |
+| KEDW `*_dependency_config.json` | `<AF>/dag_config_uat_sync_kedw/product/` |
+| `*ingestion_config.csv` | `ingestion/` inside the same sync folder |
+| `parent_metadata.csv` | `<AF>/dag_config_uat_sync_kedw/ingestion/` |
 
-This sets `FILE` from the path inside the DAG, then lists every bad row. Paste the whole block:
-
-```bash
-export FILE="$(realpath ../../../..)$(grep -hE '^ *parent_metadata *=' *SYNC_TEST_KEDW.py | head -1 | grep -oE '"/[^"]+\.csv"' | tr -d '"')"
-ls -l "$FILE"
-python3 - <<'PY'
-import csv, os
-with open(os.environ['FILE'], newline='', errors='replace') as f:
-    head = f.readline()
-    d = max([',', '|', '\t', ';', '~'], key=head.count)
-    n = len(next(csv.reader([head], delimiter=d)))
-    print('delimiter', repr(d), 'columns', n)
-    r = csv.reader(f, delimiter=d)
-    for row in r:
-        if len(row) > n:
-            print('line', r.line_num + 1, 'fields', len(row), d.join(row)[:300])
-PY
-```
-
-## Step 2: KEDW - fix a COPY and point the test DAG at it
-
-The original belongs to another account, so leave it unchanged. Run after Step 1 (it uses `$FILE`).
-
-Make the fixed copy:
+## Step 2: check the path lines in each test DAG
 
 ```bash
-export OUT="$(realpath "$(ls -d ../*sync_kedw)")/parent_metadata_fixed.csv"
-python3 - <<'PY'
-import os, re
-with open(os.environ['FILE'], encoding='latin-1', newline='') as f:
-    lines = f.read().split('\n')
-out = []
-for no, line in enumerate(lines, 1):
-    if line.count('|') > 37:
-        eol = '\r\n' if line.endswith('\r') else '\n'
-        line, k = re.subn(r'daily(?=\d+(_[A-Z]+)?\|)', 'daily' + eol, line)
-        print('line', no, 'splits made', k)
-    out.append(line)
-with open(os.environ['OUT'], 'w', encoding='latin-1', newline='') as f:
-    f.write('\n'.join(out))
-bad = [n for n, l in enumerate('\n'.join(out).split('\n'), 1) if l.count('|') > 37]
-print('bad lines left:', bad)
-PY
-chmod 640 "$OUT"
+cd <AF>/dags
+grep -nE "^ *(env|BASE_DAG_ID|NEW_DAG_ID|[A-Z_]*GLOB|_dag_config_path|csv_file_path|parent_metadata) *=|ingestion_config|/prd/" *SYNC_TEST*.py
 ```
 
-It must end with `bad lines left: []`.
+## Step 3: correct only those lines (in Notepad++, then upload)
 
-### Step 2b: point the KEDW test DAG at the copy (edit in your editor)
+- `env = 'dev'`, and each test DAG has its own DAG ID.
+- Dependency config and ingestion config paths point to the matching sync folder above.
+- `_dag_config_path` points to `<AF>/airflow_dag_config.json`.
+- No `/prd/` paths are left.
 
-The `dags` folder is read-only for the shell login, so do not use `sed`. Open the KEDW test DAG in Notepad++, make these two edits, and upload it the usual way.
-
-Line ~149 (`csv_file_path = ...`, no indent):
+KEDW lines ~149 and ~535, as plain paths:
 
 ```python
-csv_file_path = next(__import__('glob').iglob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '*sync_kedw', 'parent_metadata_fixed.csv')))
+csv_file_path = '<AF>/dag_config_uat_sync_kedw/ingestion/parent_metadata.csv'
 ```
-
-Line ~534 (`parent_metadata = ...`, keep the 4-space indent):
 
 ```python
     parent_metadata = csv_file_path
 ```
 
-Check the server copy, then refresh Airflow:
+## Step 4: list KEDW tables missing from the UAT ingestion config
+
+Read-only; no DAG change. Run from `<AF>`:
 
 ```bash
-grep -nE "^ *(parent_metadata|csv_file_path) *=" *SYNC_TEST_KEDW.py
+python3 - <<'PY'
+import csv, glob, json, re
+base = 'dag_config_uat_sync_kedw'
+have = set()
+for p in glob.glob(base + '/ingestion/*ingestion_config.csv'):
+    with open(p, encoding='latin-1') as f:
+        for line in f:
+            have.update(c.strip().strip('"') for c in re.split(r'[|,;\t]', line))
+def strings(x):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield k
+            yield from strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from strings(v)
+    elif isinstance(x, str):
+        yield x
+missing = set()
+files = glob.glob(base + '/product/*_dependency_config.json')
+for p in files:
+    with open(p, encoding='latin-1') as f:
+        for s in strings(json.load(f)):
+            for t in s.split(','):
+                t = t.strip()
+                if re.fullmatch(r'KEDW[A-Z]*_[A-Z0-9_]+', t) and t not in have:
+                    missing.add(t)
+print('dependency files read:', len(files), '| ingestion values:', len(have))
+print('missing:', len(missing))
+print('\n'.join(sorted(missing)))
+PY
 ```
 
-Tell the owner of the original file about the two broken lines.
-
-## Step 3: USLRR - point the config file to DEV (edit in your editor)
-
-In the USLRR test DAG, replace these three lines, then upload:
-
-```python
-env = 'dev'
-BASE_DAG_ID = 'fdp_products_dag_USLRR_synctest_' + env
-_dag_config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'airflow_dag_config.json')
-```
-
-## Step 4: USLRR - point the daily configs to your sync folder
-
-In the same file, replace the `DAILY_DEP_CFG_GLOB = ...` line:
-
-```python
-DAILY_DEP_CFG_GLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '*sync_daily', 'product', '*_dependency_config.json')
-```
-
-Check the server copy:
-
-```bash
-grep -nE "^(env|BASE_DAG_ID|DAILY_DEP|USLRR_DEP|_dag_config_path)" *SYNC_TEST_USLRR.py
-```
-
-Keep the test DAGs paused.
-
-## If KEDW then shows KeyError (missing table)
-
-Above `def create_ing_tasks` add `_missing = set()`. Replace the `table_id = ...[ing_tab.strip()]` line with:
-
-```python
-table_id = ingestion_table_name_to_id_dict.get(ing_tab.strip())
-if table_id is None:
-    _missing.add(ing_tab.strip())
-    continue
-```
-
-After the `create_ing_tasks()` call add:
-
-```python
-if _missing:
-    raise RuntimeError("Missing tables: " + ", ".join(sorted(_missing)))
-```
+Before sending the list to the sourcing team, check each name against your rename files (2a, 2b). A renamed table is a naming fix, not a missing table.
