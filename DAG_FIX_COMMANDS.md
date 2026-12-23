@@ -9,6 +9,38 @@ export USLRR_DAG=your_uslrr_dag.py
 export KEDW_DAG=your_kedw_dag.py
 ```
 
+## 0. Option: run the DEV test DAGs on a copy of the PRD1 configs
+
+This tests the PRD1 baseline only, not the PR changes. PRD1 paths do not exist on the DEV server, so copy the files first (with approval).
+
+```bash
+cd "$AF_HOME"
+mkdir -p prd1_copy/daily/product prd1_copy/uslrr/product prd1_copy/kedw/product prd1_copy/monthly/product prd1_copy/ingestion
+# put the PRD1 *_dependency_config.json files and the PRD1 ingestion table file in these folders
+find prd1_copy -type f | awk -F/ '{print $2}' | sort | uniq -c
+```
+
+In each test DAG keep `env = 'dev'`, give it a unique DAG ID, and add near the top:
+
+```python
+_PRD1 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'prd1_copy')
+```
+
+Point the config globs at the copy (use the ones each DAG has):
+
+```python
+DAILY_DEP_CFG_GLOB = os.path.join(_PRD1, 'daily', 'product', '*_dependency_config.json')
+USLRR_DEP_CFG_GLOB = os.path.join(_PRD1, 'uslrr', 'product', '*_dependency_config.json')
+```
+
+Point the ingestion table `read_csv` at the file in `prd1_copy/ingestion`. Leave `_dag_config_path` on the DEV file.
+
+Check for hardcoded prd paths, and keep the DAGs paused (parse test only):
+
+```bash
+grep -nE "/prd/|env *= *'prd'" dags/"$USLRR_DAG" dags/"$KEDW_DAG"
+```
+
 ## 1. USLRR: "Missing DAG config file" (points to prd)
 
 Replace the `_dag_config_path = ...` line:
