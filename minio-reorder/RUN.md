@@ -26,64 +26,53 @@ cp minio_push.sh.new minio_push.sh
 bash -n minio_push.sh && echo "Syntax OK"
 ```
 
-## Step 3b: Find the non-prod values (read-only)
+## Step 4: Test (one paste, nothing to edit)
+
+Run it inside your test folder, after Step 3. It uses a fake NAS and a fake MinIO in `./t`.
+No real MinIO is touched and no mail is sent.
 
 ```bash
-grep -nE 'prd|prod|LOG_FILE=|MAILTO=|CC=' minio_push.sh
-find <your FDP dev folder> -maxdepth 3 -name mc -type f 2>/dev/null
-```
+cat > run_test.sh <<'EOF'
+D=$(pwd); T=$D/t
+rm -rf "$T"; mkdir -p "$T/nas/reorder_test" "$T/minio/prd/data/inbound/reorder_test"
+cat > "$T/mc" <<'MC'
+#!/bin/bash
+case $1 in
+  cp)   mkdir -p "$(dirname "$3")" && cp "$2" "$3" ;;
+  find) find "$2" -type f ;;
+  rm)   rm -f "$2" ;;
+  *)    echo "fake mc: unsupported $1" >&2; exit 1 ;;
+esac
+MC
+chmod +x "$T/mc"
+echo test > "$T/minio/prd/data/inbound/reorder_test/old_20250115.txt"
+echo test > "$T/nas/reorder_test/new_20261201.txt"
 
-Then, with the `mc` path printed above (keys are filtered out of the output):
+sed -e "s#^[[:space:]]*NAS_BASE=.*#NAS_BASE=\"$T/nas\"#" \
+    -e "s#^[[:space:]]*MINIO_BASE=.*#MINIO_BASE=\"$T/minio\"#" \
+    -e "s#^[[:space:]]*MC_CMD=.*#MC_CMD=\"$T/mc\"#" \
+    -e "s#^[[:space:]]*LOG_FILE=.*#LOG_FILE=\"$T/test.log\"#" \
+    -e "s#/usr/sbin/sendmail#true#g" minio_push.sh > minio_push_test.sh
 
-```bash
-<mc path> alias list | grep -viE 'key|token'
-```
-
-If there is no non-prod MinIO alias, stop. Do not test against production.
-
-## Step 4: Make a non-prod test copy
-
-The script in the test folder still has production values. Do not run `minio_push.sh` directly.
-
-```bash
-T_NAS='<non-prod inbound folder>'
-T_MINIO='<non-prod MinIO path>'
-T_MC='<non-prod mc path>'
-
-sed -e "s#^NAS_BASE=.*#NAS_BASE=\"$T_NAS\"#" \
-    -e "s#^MINIO_BASE=.*#MINIO_BASE=\"$T_MINIO\"#" \
-    -e "s#^MC_CMD=.*#MC_CMD=\"$T_MC\"#" minio_push.sh > minio_push_test.sh
-grep -nE '^(NAS_BASE|MINIO_BASE|MC_CMD)=' minio_push_test.sh
-grep -nE 'prd|prod' minio_push_test.sh      # check for any other prod setting
-grep -n 'MC_CMD find' minio_push_test.sh    # shows the folder cleanup scans
-```
-
-## Step 5: Create test files
-
-`<cleanup sub-folder>` is the part after `$MINIO_BASE/` in the last line above.
-
-```bash
-echo test > /tmp/old_20250115.txt
-"$T_MC" cp /tmp/old_20250115.txt "$T_MINIO/<cleanup sub-folder>/reorder_test/"
-mkdir -p "$T_NAS/reorder_test" && echo test > "$T_NAS/reorder_test/new_20261201.txt"
-```
-
-## Step 6: Run the test copy
-
-It refuses to start if a prod or unfilled value is left.
-
-```bash
-if grep -qE '^(NAS_BASE|MINIO_BASE|MC_CMD)=.*(prd|prod|<)' minio_push_test.sh; then
-  echo "STOP: prod or unfilled value"
-else
-  bash minio_push_test.sh 2>&1 | tee /tmp/reorder_test.log
+for v in NAS_BASE MINIO_BASE MC_CMD; do
+  grep -q "^$v=\"$T/" minio_push_test.sh || { echo "STOP: $v not replaced"; exit 1; }
+done
+if grep -nE '^[^#]*(=.*(/prd/|_prod)|sendmail)' minio_push_test.sh; then
+  echo "STOP: production value or mail left in the lines above"; exit 1
 fi
-grep -nE 'Starting minio|old_20250115|new_20261201' /tmp/reorder_test.log
+
+bash minio_push_test.sh > "$T/run.log" 2>&1
+grep -nE 'Starting minio (cleanup|processing)' "$T/run.log"
+[ ! -e "$T/minio/prd/data/inbound/reorder_test/old_20250115.txt" ] && echo "PASS old file deleted" || echo "FAIL old file still there"
+[ ! -e "$T/nas/reorder_test/new_20261201.txt" ] && echo "PASS new file left NAS" || echo "FAIL new file still in NAS"
+find "$T/minio" -name 'new_20261201.txt' | grep -q . && echo "PASS new file uploaded" || echo "FAIL new file not uploaded"
+EOF
+bash run_test.sh
 ```
 
-Pass: cleanup starts before processing, the old file is deleted and the new one is uploaded.
+Pass: "cleanup" is listed before "processing", and there are three PASS lines.
 
-## Step 7: Upload and raise the PR
+## Step 5: Upload and raise the PR
 
 Upload `minio_push.sh` (not the test copy) to your feature branch in the web UI.
 Check that only one block moved, then raise the PR.
