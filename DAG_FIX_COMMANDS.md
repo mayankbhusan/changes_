@@ -11,17 +11,11 @@ pwd          # must end with /airflow_home/dags
 
 ## Step 1: KEDW - find the bad row ("Expected N fields, saw M")
 
-Find the data file the DAG reads:
+This sets `FILE` from the path inside the DAG, then lists every bad row. Paste the whole block:
 
 ```bash
-ls *SYNC_TEST_KEDW.py
-grep -nE "read_csv|read_table|\.csv" *SYNC_TEST_KEDW.py
-```
-
-Set `FILE` to that path, then list every bad row:
-
-```bash
-export FILE=/path/from/above.csv
+export FILE="$(realpath ../../../..)$(grep -hE '^ *parent_metadata *=' *SYNC_TEST_KEDW.py | head -1 | grep -oE '"/[^"]+\.csv"' | tr -d '"')"
+ls -l "$FILE"
 python3 - <<'PY'
 import csv, os
 with open(os.environ['FILE'], newline='', errors='replace') as f:
