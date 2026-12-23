@@ -14,7 +14,7 @@ Dependency configs stay on your PR copies in the DEV sync folders. Only ingestio
 | Item | Set to |
 |---|---|
 | `env` | `'dev'` |
-| DAG id | a new one containing `MONTHLY_SYNC_TEST` |
+| DAG id | `fdp_products_dag_me_DEV_SYNC_TEST_` + env |
 | product config path | DEV `airflow_home/dag_config_uat_sync_monthly/product/` |
 | ingestion config path | UAT `airflow_home/dag_config_monthly/ingestion/` |
 | `parent_metadata.csv` path (every occurrence) | `/CTRLFW/FDP/uat/metadata_upload/ingestion_metadata/parent_metadata.csv` |
