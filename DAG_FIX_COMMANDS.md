@@ -4,6 +4,12 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: compare the CMT row in UAT (read-only)
+
+```bash
+cd /CTRL*/FDP/uat/tools_v2/executables/airflow_home/dag_config/ingestion && head -1 cmt_ingestion_config.csv && grep -n "CMT_ALL_CM_CLIENT_FIN" cmt_ingestion_config.csv
+```
+
 ## Now: check the two names in PRD1 (read-only, run on the PRD1 server)
 
 ```bash
