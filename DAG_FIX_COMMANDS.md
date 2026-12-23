@@ -4,6 +4,42 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: monthly temporary DEV test copy (SPLICE row)
+
+Temporary, only to find further errors. UAT is not changed. The DAG code logic is not changed.
+
+### Step 1: copy UAT monthly ingestion to DEV and correct line 16 in the copy
+
+```
+S=/CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion; D=/CTRLFW/FDP/dev/tools_v2/executables/airflow_home/dag_config_uat_sync_monthly/ingestion_tmp_fix; mkdir -p $D && cp $S/*.csv $D/ && sed -i '16s/|5321,22,23,24,25,26,27,28,29,30,31|/|5326|/' $D/splice_ingestion_config.csv && sed -n '16p' $D/splice_ingestion_config.csv
+```
+
+Expected output:
+
+```
+SPLICE_ALL_SPLICE_WATERFALL|5326|2200||SPLICE_WATERFALL|Y|21,22,23,24,25,26,27,28,29,30,31
+```
+
+If it says `Permission denied`, stop and send a photo.
+
+### Step 2: line 173 of `fdp_products_dag_me_DEV_SYNC_TEST.py` (only the path changes)
+
+Replace the quoted path with:
+
+```
+'/CTRLFW/FDP/dev/tools_v2/executables/airflow_home/dag_config_uat_sync_monthly/ingestion_tmp_fix/*ingestion_config.csv'
+```
+
+Keep the `):` at the end of the line. Upload with WinSCP, wait 2 minutes, refresh Airflow. Keep the DAG paused.
+
+### Step 3: after UAT is corrected
+
+Put line 173 back to:
+
+```
+'/CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*ingestion_config.csv'
+```
+
 ## Now: monthly SPLICE row (read-only check, then message)
 
 Lists every UAT monthly ingestion row with a comma in `table_id`, then looks up ID 5326 in UAT `parent_metadata.csv`:
