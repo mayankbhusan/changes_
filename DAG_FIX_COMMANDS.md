@@ -4,6 +4,12 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: which CMT name does UAT's product config use? (read-only, from the UAT ingestion folder)
+
+```bash
+grep -noE "CMT?_CLIENT_FIN" ../product/prty_intg_dependency_config.json
+```
+
 ## Now: compare the CMT row in UAT (read-only)
 
 ```bash
