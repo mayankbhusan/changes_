@@ -4,6 +4,23 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: monthly DAG, what is left
+
+1. Line 173 (keep indentation):
+
+```python
+'/CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*ingestion_config.csv'):
+```
+
+2. Line 763 (keep indentation):
+
+```python
+parent_metadata = csv_file_path
+```
+
+3. `airflow_home/dag_config_uat_sync_monthly/product/` is empty: upload all the `*_dependency_config.json` files from `dag_config_monthly/product` on your PR branch.
+4. Upload the DAG, then run the check command in "create the monthly test DAG", step 6.
+
 ## Now: create the monthly test DAG
 
 1. In ADO, on the same branch you used for the daily test DAG, download `ansible/project_files/dags/fdp_products_dag_me.py`.
