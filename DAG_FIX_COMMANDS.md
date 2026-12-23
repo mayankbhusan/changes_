@@ -4,6 +4,30 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: create the monthly test DAG
+
+1. In ADO, on the same branch you used for the daily test DAG, download `ansible/project_files/dags/fdp_products_dag_me.py`.
+2. Rename it to `fdp_products_dag_DEV_SYNC_TEST_MONTHLY.py`.
+3. Confirm it is the monthly DAG (search the file for `dag_config_monthly`). If it is not there, stop.
+4. Change only these:
+
+| Item | Set to |
+|---|---|
+| `env` | `'dev'` |
+| DAG id | a new one containing `MONTHLY_SYNC_TEST` |
+| product config path | DEV `airflow_home/dag_config_uat_sync_monthly/product/` |
+| ingestion config path | UAT `airflow_home/dag_config_monthly/ingestion/` |
+| `parent_metadata.csv` path (every occurrence) | `/CTRLFW/FDP/uat/metadata_upload/ingestion_metadata/parent_metadata.csv` |
+
+Keep each file-name pattern at the end of the paths as it is.
+
+5. Upload to the DEV `dags` folder. Do not upload a `schedule_` file, and keep the DAG paused.
+6. Run this and photograph the output:
+
+```bash
+cd /CTRL*/FDP/dev/tools_v2/executables/airflow_home/dags && grep -nE "^env|DAG_ID|dag_id *=|dag_config|parent_metadata" fdp_products_dag_DEV_SYNC_TEST_MONTHLY.py; ls ../dag_config_uat_sync_monthly/product
+```
+
 ## Now: KEDW ParserError (path changes only)
 
 In `fdp_products_dag_dev_SYNC_TEST_KEDW.py`:
