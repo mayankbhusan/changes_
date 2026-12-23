@@ -4,6 +4,30 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: KEDW ParserError (path changes only)
+
+In `fdp_products_dag_dev_SYNC_TEST_KEDW.py`:
+
+Line 149:
+
+```python
+csv_file_path = '/CTRLFW/FDP/uat/metadata_upload/ingestion_metadata/parent_metadata.csv'
+```
+
+Line 535 (keep its indentation):
+
+```python
+parent_metadata = csv_file_path
+```
+
+Line 56: the folder must be `dag_config_kedw/ingestion`, not `dag_config_uat_sync_kedw/ingestion`.
+
+Save, upload, then confirm the server file has the changes:
+
+```bash
+cd /CTRL*/FDP/dev/tools_v2/executables/airflow_home/dags && grep -nE "parent_metadata|ingestion_config.csv" fdp_products_dag_dev_SYNC_TEST_KEDW.py
+```
+
 ## Message for Zilesh
 
 > Daily sync DAG on DEV has two dependency issues:
