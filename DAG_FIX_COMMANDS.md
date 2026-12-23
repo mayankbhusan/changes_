@@ -14,7 +14,7 @@ cd /CTRL*/FDP/uat && awk -F'|' '$2 ~ /,/ {print FILENAME" line "FNR": "$1" | "$2
 
 Message for Zilesh:
 
-> Monthly sync DAG on DEV is failing on a UAT data error. In `dag_config_monthly/ingestion/splice_ingestion_config.csv` line 16 (`SPLICE_ALL_SPLICE_WATERFALL`), `table_id` is `5321,22,23,24,25,26,27,28,29,30,31`. The PRD1 copy on DEV has `5326`. Can we correct UAT to `5326`?
+> Monthly sync DAG on DEV is failing on a UAT data error. In `dag_config_monthly/ingestion/splice_ingestion_config.csv` line 16 (`SPLICE_ALL_SPLICE_WATERFALL`), `table_id` is `5321,22,23,24,25,26,27,28,29,30,31`. The PRD1 copy on DEV has `5326`, and UAT `parent_metadata.csv` (line 7697) lists `5326` as `SPLICE_ALL_WATERFALL`. No other UAT monthly ingestion row has a comma in `table_id`. Can we correct UAT to `5326`?
 
 ## Now: monthly DAG invalid task id (read-only check)
 
