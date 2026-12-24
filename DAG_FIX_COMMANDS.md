@@ -4,6 +4,36 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: 24 Dec, SPLICE 5326 and CM_CLIENT_FIN (as agreed with Zilesh)
+
+### Step 1: confirm the UAT SPLICE row is saved on the server (read-only)
+
+```
+sed -n '16p' /CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/splice_ingestion_config.csv
+```
+
+Expected: `SPLICE_ALL_SPLICE_WATERFALL|5326|2200||SPLICE_WATERFALL|Y|21,22,23,24,25,26,27,28,29,30,31`
+
+### Step 2: monthly DAG, line 173 of `fdp_products_dag_me_DEV_SYNC_TEST.py`, back to UAT
+
+```
+'/CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthly/ingestion/*ingestion_config.csv'
+```
+
+Keep the `):` at the end of the line, save and upload.
+
+### Step 3: rename CMT_CLIENT_FIN to CM_CLIENT_FIN in the DEV dependency config copies
+
+No ingestion config change: UAT ingestion already has `CM_CLIENT_FIN`.
+
+```
+cd /CTRLFW/FDP/dev/tools_v2/executables/airflow_home && grep -rnw CMT_CLIENT_FIN dag_config_uat_sync_daily dag_config_uat_sync_USLRR; grep -rlw CMT_CLIENT_FIN dag_config_uat_sync_daily dag_config_uat_sync_USLRR | xargs -r sed -i 's/\bCMT_CLIENT_FIN\b/CM_CLIENT_FIN/g'; echo "--- after ---"; grep -rnw CM_CLIENT_FIN dag_config_uat_sync_daily dag_config_uat_sync_USLRR
+```
+
+Make the same rename in the PR branch files, or the next copy brings the old name back.
+
+Daily DAG: no line to change, line 202 already reads the UAT ingestion config.
+
 ## Now: monthly temporary DEV test copy (SPLICE row)
 
 Temporary, only to find further errors. UAT is not changed. The DAG code logic is not changed.
