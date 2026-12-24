@@ -4,6 +4,14 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: daily DAG IndexError line 1537 (read-only check)
+
+```
+cd /CTRL*/FDP && grep -n "parent_metadata" dev/tools_v2/executables/airflow_home/dags/fdp_products_dag_DEV_SYNC_TEST.py; echo "--- table_id missing in UAT parent_metadata ---"; awk -F'|' '{gsub(/\r| /,"")} NR==FNR{ids[$1]=1;next} FNR>1 && NF>1 && !($2 in ids){print FILENAME" line "FNR": "$1" | "$2}' uat/metadata_upload/ingestion_metadata/parent_metadata.csv uat/tools_v2/executables/airflow_home/dag_config/ingestion/*ingestion_config.csv
+```
+
+Send a photo of the whole output. Do not edit anything yet.
+
 ## Now: 24 Dec, SPLICE 5326 and CM_CLIENT_FIN (as agreed with Zilesh)
 
 ### Step 1: confirm the UAT SPLICE row is saved on the server (read-only)
