@@ -4,6 +4,14 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: daily DAG, which parent_metadata it reads (read-only)
+
+```
+clear; cd /CTRL*/FDP/dev/tools_v2/executables/airflow_home/dags && f=fdp_products_dag_DEV_SYNC_TEST.py; grep -n "parent_metadata" $f; echo "--- code at 1515-1537 ---"; sed -n '1515,1537p' $f
+```
+
+Send a photo. Do not send the long missing table_id list to sourcing yet.
+
 ## Now: daily DAG IndexError line 1537 (read-only check)
 
 ```
