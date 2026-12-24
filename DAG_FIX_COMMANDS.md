@@ -14,6 +14,12 @@ sed -n '16p' /CTRLFW/FDP/uat/tools_v2/executables/airflow_home/dag_config_monthl
 
 Expected: `SPLICE_ALL_SPLICE_WATERFALL|5326|2200||SPLICE_WATERFALL|Y|21,22,23,24,25,26,27,28,29,30,31`
 
+**ON HOLD: do not run Step 2 until Step 1 shows `5326`.** UAT still has the old value and cannot be uploaded to directly. Step 3 can be run now.
+
+### Message for Zilesh
+
+> UAT still has the old value in `dag_config_monthly/ingestion/splice_ingestion_config.csv` line 16 (checked on the server today). I can't upload to UAT directly. Who can deploy the change to `5326`, or should I raise it through a PR/deployment? Until then the monthly test DAG uses a corrected copy on DEV.
+
 ### Step 2: monthly DAG, line 173 of `fdp_products_dag_me_DEV_SYNC_TEST.py`, back to UAT
 
 ```
