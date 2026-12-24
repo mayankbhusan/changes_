@@ -4,6 +4,32 @@
 
 Dependency configs stay on your PR copies in the DEV sync folders. Only ingestion paths point to UAT.
 
+## Now: daily DAG parent_metadata, point to UAT (lines 375 and 1874)
+
+### Step 1: change the two lines in `fdp_products_dag_DEV_SYNC_TEST.py` (path only)
+
+Line 375:
+
+```
+csv_file_path = '/CTRLFW/FDP/uat/metadata_upload/ingestion_metadata/parent_metadata.csv'
+```
+
+Line 1874 (keep the spaces at the start of the line):
+
+```
+parent_metadata = csv_file_path
+```
+
+Save, upload, wait 2 minutes, refresh.
+
+### Step 2: only if line 1537 still fails (read-only)
+
+Lists only the missing table_ids that the daily product configs actually use.
+
+```
+clear; cd /CTRL*/FDP && cat dev/tools_v2/executables/airflow_home/dag_config_uat_sync_daily/product/*.json | tr '",' '\n\n' | tr -d ' \r' | sort -u | awk -F'|' 'FILENAME=="-"{t[$0]=1;next} {gsub(/\r| /,"")} FILENAME~/parent_metadata/{ids[$1]=1;next} FNR>1 && NF>1 && !($2 in ids) && (($1 in t)||($5 in t)){print $2" | "$1}' - uat/metadata_upload/ingestion_metadata/parent_metadata.csv uat/tools_v2/executables/airflow_home/dag_config/ingestion/*ingestion_config.csv
+```
+
 ## Now: daily DAG, which parent_metadata it reads (read-only)
 
 ```
